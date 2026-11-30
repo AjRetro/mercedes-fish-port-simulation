@@ -3,7 +3,7 @@
 Interactive 3D Discrete-Event Simulation (DES) Digital Twin Engine
 for Mercedes Fish Port (Pandawan Port), Mercedes, Camarines Norte.
 
-Visual & Architectural Fidelity Edition:
+High-Detail Living Port, TODA Tricycle & Smooth 60 FPS Edition:
 - Authentic Pandawan Fish Market Pavilion (blue roof, maroon/cream two-tone columns,
   exposed timber trusses, hanging red weighing scales, insulated coolers, banyera basins)
 - Waterfront Seafood Grilling Station & Kainan (charcoal ihawan, exhaust hood, rising smoke)
@@ -858,7 +858,7 @@ def generate_3d_digital_twin_html() -> str:
     const canvas = document.getElementById('webgl-canvas');
     const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -882,8 +882,8 @@ def generate_3d_digital_twin_html() -> str:
 
     const CAMERA_PRESETS = {
         overview:   { pos: new THREE.Vector3(-120, 96, 198), target: new THREE.Vector3(8, 6, -4) },
-        wharf:      { pos: new THREE.Vector3(36, 40, 74),    target: new THREE.Vector3(-42, 6, -6) },
-        market:     { pos: new THREE.Vector3(-118, 28, 96),  target: new THREE.Vector3(-64, 8, 22) },
+        wharf:      { pos: new THREE.Vector3(14, 24, 58),    target: new THREE.Vector3(-42, 7, -8) },
+        market:     { pos: new THREE.Vector3(-104, 20, 72),  target: new THREE.Vector3(-62, 8, 10) },
         anchorage:  { pos: new THREE.Vector3(225, 68, 128),  target: new THREE.Vector3(115, 2, 0) },
         lighthouse: { pos: new THREE.Vector3(145, 42, -52),  target: new THREE.Vector3(78, 22, -124) }
     };
@@ -1037,8 +1037,8 @@ def generate_3d_digital_twin_html() -> str:
     const sunLight = new THREE.DirectionalLight(0xFFE3B8, 1.6);
     sunLight.position.set(220, 95, -90);
     sunLight.castShadow = true;
-    sunLight.shadow.mapSize.width = 2048;
-    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.mapSize.width = 1024;
+    sunLight.shadow.mapSize.height = 1024;
     sunLight.shadow.bias = -0.0005;
     sunLight.shadow.camera.near = 20;
     sunLight.shadow.camera.far = 820;
@@ -1089,7 +1089,7 @@ def generate_3d_digital_twin_html() -> str:
         uTideY:        { value: 0.0 }
     };
 
-    const waterGeo = new THREE.PlaneGeometry(1500, 1500, 100, 100);
+    const waterGeo = new THREE.PlaneGeometry(1500, 1500, 84, 84);
     waterGeo.rotateX(-Math.PI / 2);
 
     const waterMat = new THREE.ShaderMaterial({
@@ -1442,20 +1442,22 @@ def generate_3d_digital_twin_html() -> str:
         scene.add(rs);
     }
 
-    // Wharf edge pilings & yellow safety curb along X = -35.0
+    // Wharf edge pilings & yellow safety curb along X = -35.0 (split cleanly at the Z = 68.5 divider jetty)
     const fenderMat = new THREE.MeshStandardMaterial({ color: 0x0F172A, roughness: 0.9 });
     const pilingGeo = new THREE.CylinderGeometry(0.65, 0.65, 6.2, 8);
     for (let pz = -124; pz <= 124; pz += 12) {
+        if (Math.abs(pz - 68.5) < 5.2) continue;
         const piling = new THREE.Mesh(pilingGeo, fenderMat);
         piling.position.set(-34.7, 2.4, pz);
         scene.add(piling);
     }
-    const hazardLip = new THREE.Mesh(
-        new THREE.BoxGeometry(0.8, 0.22, 260),
-        new THREE.MeshStandardMaterial({ color: 0xEAB308, roughness: 0.6 })
-    );
-    hazardLip.position.set(-35.4, DECK_Y + 0.11, 0);
-    scene.add(hazardLip);
+    const hazardLipMat = new THREE.MeshStandardMaterial({ color: 0xEAB308, roughness: 0.6 });
+    const hazardLipNorth = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.22, 194), hazardLipMat);
+    hazardLipNorth.position.set(-35.4, DECK_Y + 0.11, -33.0); // Z: -130 to 64.0
+    scene.add(hazardLipNorth);
+    const hazardLipSouth = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.22, 57), hazardLipMat);
+    hazardLipSouth.position.set(-35.4, DECK_Y + 0.11, 101.5); // Z: 73.0 to 130.0
+    scene.add(hazardLipSouth);
 
     // --- 7B. PANDAWAN FISH MARKET PAVILION (EXTERIOR + FULL INTERIOR DETAILS) ---
     const pavilionGroup = new THREE.Group();
@@ -1517,10 +1519,12 @@ def generate_3d_digital_twin_html() -> str:
             bulb.position.set(0, 6.35, cz);
             pavilionGroup.add(bulb);
 
-            const mLight = new THREE.PointLight(0xFDE68A, 1.5, 44, 1.6);
-            mLight.position.set(0, 5.8, cz);
-            pavilionGroup.add(mLight);
-            harborFloodLights.push(mLight);
+            if (cz === -28 || cz === 28) {
+                const mLight = new THREE.PointLight(0xFDE68A, 1.8, 78, 1.4);
+                mLight.position.set(0, 5.8, cz);
+                pavilionGroup.add(mLight);
+                harborFloodLights.push(mLight);
+            }
         }
     }
 
@@ -1590,7 +1594,7 @@ def generate_3d_digital_twin_html() -> str:
         pavilionGroup.add(booth);
     });
 
-    // Interior Fish Market Props: Insulated Coolers (Orange, Red, Teal, Styro), Banyera Basins, Hanging Scales & Traders
+    // Interior Fish Market Props: Blue Ribbed Fish Crates Packed w/ Fish, Coolers, Banyera Basins, Hanging Scales & Traders
     const coolerOrange = new THREE.MeshStandardMaterial({ color: 0xF97316, roughness: 0.55 });
     const coolerBrick  = new THREE.MeshStandardMaterial({ color: 0xB91C1C, roughness: 0.6 });
     const coolerTeal   = new THREE.MeshStandardMaterial({ color: 0x0F766E, roughness: 0.55 });
@@ -1599,6 +1603,93 @@ def generate_3d_digital_twin_html() -> str:
     const basinBlue    = new THREE.MeshStandardMaterial({ color: 0x2563EB, roughness: 0.45 });
     const fishSilver   = new THREE.MeshStandardMaterial({ color: 0xCBD5E1, metalness: 0.65, roughness: 0.25 });
     const scaleDialMat = new THREE.MeshBasicMaterial({ color: 0xF8FAFC });
+
+    // Procedural Packed Silver-Fish Texture (for blue fish crates!)
+    function createFishFillTexture() {
+        const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#334155'; ctx.fillRect(0, 0, 128, 128);
+        for (let i = 0; i < 42; i++) {
+            const fx = (i * 37) % 116 + 6;
+            const fy = (i * 53) % 116 + 6;
+            const ang = ((i * 29) % 180) * Math.PI / 180;
+            ctx.save();
+            ctx.translate(fx, fy);
+            ctx.rotate(ang);
+            const g = ctx.createLinearGradient(-16, -4, 16, 4);
+            g.addColorStop(0, '#64748B');
+            g.addColorStop(0.45, '#E2E8F0');
+            g.addColorStop(1, '#475569');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 15, 4.2, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#1E293B';
+            ctx.fillRect(-13, -1.2, 22, 1.4);
+            ctx.restore();
+        }
+        // Crushed ice flecks
+        ctx.fillStyle = 'rgba(240, 249, 255, 0.55)';
+        for (let j = 0; j < 28; j++) {
+            ctx.fillRect((j * 41) % 122, (j * 67) % 122, 4, 3);
+        }
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+    }
+
+    const crateBlueMat   = new THREE.MeshStandardMaterial({ color: 0x2563EB, roughness: 0.42 });
+    const crateRibMat    = new THREE.MeshStandardMaterial({ color: 0x1D4ED8, roughness: 0.48 });
+    const crateFishMat   = new THREE.MeshStandardMaterial({ map: createFishFillTexture(), metalness: 0.45, roughness: 0.32 });
+    const _crateBoxGeo   = new THREE.BoxGeometry(0.68, 0.42, 0.96);
+    const _crateRimGeo   = new THREE.BoxGeometry(0.73, 0.06, 1.01);
+    const _crateRibXGeo  = new THREE.BoxGeometry(0.71, 0.05, 0.99);
+    const _crateFishGeo  = new THREE.BoxGeometry(0.60, 0.08, 0.88);
+
+    function createBlueFishCrate(withFish, scale) {
+        const sc = scale || 1.0;
+        const cg = new THREE.Group();
+        const body = new THREE.Mesh(_crateBoxGeo, crateBlueMat);
+        body.position.y = 0.21;
+        body.castShadow = true;
+        cg.add(body);
+        const rim = new THREE.Mesh(_crateRimGeo, crateRibMat);
+        rim.position.y = 0.42;
+        cg.add(rim);
+        const ribMid = new THREE.Mesh(_crateRibXGeo, crateRibMat);
+        ribMid.position.y = 0.22;
+        cg.add(ribMid);
+        if (withFish !== false) {
+            const fill = new THREE.Mesh(_crateFishGeo, crateFishMat);
+            fill.position.y = 0.43;
+            cg.add(fill);
+        }
+        if (sc !== 1.0) cg.scale.setScalar(sc);
+        return cg;
+    }
+
+    function createFishCrateStack(cols, rows, layers, scale) {
+        const sc = scale || 1.0;
+        const sg = new THREE.Group();
+        const stepX = 0.76 * sc;
+        const stepZ = 1.04 * sc;
+        const stepY = 0.45 * sc;
+        for (let ly = 0; ly < layers; ly++) {
+            for (let ix = 0; ix < cols; ix++) {
+                for (let iz = 0; iz < rows; iz++) {
+                    // Only top layer needs visible fish fill, saving draw weight
+                    const cr = createBlueFishCrate(ly === layers - 1, sc);
+                    cr.position.set(
+                        (ix - (cols - 1) * 0.5) * stepX,
+                        ly * stepY,
+                        (iz - (rows - 1) * 0.5) * stepZ
+                    );
+                    sg.add(cr);
+                }
+            }
+        }
+        return sg;
+    }
 
     const coolerGeo = new THREE.BoxGeometry(1.5, 1.15, 1.1);
     const basinGeo  = new THREE.CylinderGeometry(0.62, 0.48, 0.36, 10);
@@ -1612,6 +1703,23 @@ def generate_3d_digital_twin_html() -> str:
         tbl.position.set(3.5, 1.12, iz);
         tbl.castShadow = true;
         pavilionGroup.add(tbl);
+
+        // Blue rectangular fish crates loaded with fish right ON display tables & stacked beside stalls!
+        const tblCrateA = createBlueFishCrate(true, 1.0);
+        tblCrateA.position.set(3.5, 1.62, iz - 1.3);
+        pavilionGroup.add(tblCrateA);
+        const tblCrateB = createBlueFishCrate(true, 1.0);
+        tblCrateB.position.set(3.5, 1.62, iz + 1.2);
+        tblCrateB.rotation.y = 0.12;
+        pavilionGroup.add(tblCrateB);
+
+        const floorStack = createFishCrateStack(2, 1, (Math.abs(iz) % 22 === 0) ? 3 : 2, 1.0);
+        floorStack.position.set(1.2, 0.65, iz + 1.6);
+        pavilionGroup.add(floorStack);
+
+        const seaSideStack = createFishCrateStack(1, 2, 2, 1.0);
+        seaSideStack.position.set(9.2, 0.65, iz);
+        pavilionGroup.add(seaSideStack);
 
         // Insulated ice cooler boxes beside stalls
         const c1 = new THREE.Mesh(coolerGeo, coolerMats[Math.abs(iz) % 4]);
@@ -1635,21 +1743,31 @@ def generate_3d_digital_twin_html() -> str:
             pavilionGroup.add(fishTop);
         }
 
-        // Hanging red circular spring weighing scale every second bay
+        // Hanging red circular spring weighing scale every second bay (interactive pivot!)
         if (Math.abs(iz) % 22 === 0) {
+            const scalePivot = new THREE.Group();
+            scalePivot.position.set(3.6, 7.5, iz);
             const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 3.8, 4), fenderMat);
-            chain.position.set(3.6, 5.6, iz);
-            pavilionGroup.add(chain);
+            chain.position.set(0, -1.9, 0);
+            scalePivot.add(chain);
 
             const scaleBody = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.24, 12), basinRed);
             scaleBody.rotation.z = Math.PI / 2;
-            scaleBody.position.set(3.6, 3.5, iz);
-            pavilionGroup.add(scaleBody);
+            scaleBody.position.set(0, -4.0, 0);
+            scalePivot.add(scaleBody);
 
             const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.26, 12), scaleDialMat);
             dial.rotation.z = Math.PI / 2;
-            dial.position.set(3.6, 3.5, iz);
-            pavilionGroup.add(dial);
+            dial.position.set(0, -4.0, 0);
+            scalePivot.add(dial);
+
+            const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.36, 0.14, 10), steelMat);
+            pan.position.set(0, -4.85, 0);
+            scalePivot.add(pan);
+
+            pavilionGroup.add(scalePivot);
+            window._hangingScales = window._hangingScales || [];
+            window._hangingScales.push({ pivot: scalePivot, worldZ: -16 + iz, sway: 0 });
         }
     }
 
@@ -1678,11 +1796,7 @@ def generate_3d_digital_twin_html() -> str:
         parent.add(p);
     }
 
-    for (let pi = 0; pi < 18; pi++) {
-        const px = -2.2 + (pi % 4) * 3.2;
-        const pz = -58 + pi * 6.8;
-        addPerson(pavilionGroup, px, 0.65, pz, shirtPalette[pi % shirtPalette.length], pi * 1.1);
-    }
+    // Replaced static market figures with articulated animated vendors, buyers & porters in Section 7F.
 
     // Concrete wheel stops lining the parking side of the Pandawan Pavilion (from photo)
     const wheelStopGeo = new THREE.BoxGeometry(0.75, 0.42, 2.2);
@@ -1692,46 +1806,139 @@ def generate_3d_digital_twin_html() -> str:
         scene.add(ws);
     }
 
-    // --- 7C. WATERFRONT SEAFOOD GRILLING STATION & KAINAN ("MANANG'S KAINAN / IHAWAN") ---
-    // Positioned at Southern Wharf End beside Small Boat Landing (matching satellite view!)
+    // --- 7C. WATERFRONT SEAFOOD GRILLING STATION & KAINAN ("PALUTUAN / MANANG'S KAINAN") ---
+    // Structurally accurate sloped timber roof: every post meets its beam & rafter flush (zero floating gaps!)
     const kainanGroup = new THREE.Group();
     kainanGroup.position.set(-60, DECK_Y, 96);
     scene.add(kainanGroup);
 
-    const kainanDeck = new THREE.Mesh(new THREE.BoxGeometry(26, 0.5, 34), new THREE.MeshStandardMaterial({ color: 0x78716C, roughness: 0.85 }));
+    const kainanDeck = new THREE.Mesh(
+        new THREE.BoxGeometry(26, 0.5, 34),
+        new THREE.MeshStandardMaterial({ color: 0x78716C, roughness: 0.85 })
+    );
     kainanDeck.position.set(0, 0.25, 0);
     kainanDeck.receiveShadow = true;
     kainanGroup.add(kainanDeck);
 
-    // Warm tropical dining roof (terracotta/rust coastal roofing)
-    const kainanRoofMat = new THREE.MeshStandardMaterial({ color: 0x9A3412, roughness: 0.55, metalness: 0.25 });
-    const kainanRoof = new THREE.Mesh(new THREE.BoxGeometry(27, 0.4, 35), kainanRoofMat);
-    kainanRoof.position.set(0, 6.2, 0);
-    kainanRoof.rotation.z = -0.09;
-    kainanRoof.castShadow = true;
-    kainanGroup.add(kainanRoof);
+    // Stepped perimeter stone curb around Palutuan deck
+    const kainanCurb = new THREE.Mesh(new THREE.BoxGeometry(27.0, 0.24, 35.0), concreteMat);
+    kainanCurb.position.set(0, 0.12, 0);
+    kainanCurb.receiveShadow = true;
+    kainanGroup.add(kainanCurb);
 
-    // Timber posts supporting the Kainan roof
-    const kPostGeo = new THREE.CylinderGeometry(0.24, 0.26, 6.0, 6);
+    // Exact roof slope geometry: y(x) = ROOF_CENTER_Y - x * Math.tan(ROOF_TILT)
+    const K_ROOF_Y = 6.45;
+    const K_ROOF_TILT = 0.085; // Slopes gently down toward the sea (+X) for rain runoff
+    const kRoofHeightAt = (x) => K_ROOF_Y - x * Math.tan(K_ROOF_TILT);
+
+    // Corrugated terracotta roof deck + subtle standing ribs + clean fascia trim
+    const kainanRoofMat = new THREE.MeshStandardMaterial({ color: 0x9A3412, roughness: 0.52, metalness: 0.25 });
+    const kainanRibMat  = new THREE.MeshStandardMaterial({ color: 0x7C2D12, roughness: 0.55, metalness: 0.28 });
+    const kainanRoofPivot = new THREE.Group();
+    kainanRoofPivot.position.set(0, K_ROOF_Y, 0);
+    kainanRoofPivot.rotation.z = -K_ROOF_TILT;
+    kainanGroup.add(kainanRoofPivot);
+
+    const kainanRoof = new THREE.Mesh(new THREE.BoxGeometry(27.6, 0.28, 35.6), kainanRoofMat);
+    kainanRoof.position.set(0, 0.14, 0);
+    kainanRoof.castShadow = true;
+    kainanRoofPivot.add(kainanRoof);
+
+    // Corrugation ribs + exposed underside rafters aligned cleanly under the roof plane
+    const kRibGeo = new THREE.BoxGeometry(27.5, 0.10, 0.24);
+    const kRafterGeo = new THREE.BoxGeometry(26.6, 0.28, 0.24);
+    for (let kz = -15.5; kz <= 15.5; kz += 3.1) {
+        const rib = new THREE.Mesh(kRibGeo, kainanRibMat);
+        rib.position.set(0, 0.30, kz);
+        kainanRoofPivot.add(rib);
+    }
+    for (let kz = -15; kz <= 15; kz += 5) {
+        const raf = new THREE.Mesh(kRafterGeo, timberMat);
+        raf.position.set(0, -0.14, kz);
+        kainanRoofPivot.add(raf);
+    }
+
+    // Perimeter cream fascia boards framing all 4 eaves neatly
+    for (const sx of [-13.85, 13.85]) {
+        const fX = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.42, 35.8), creamMat);
+        fX.position.set(sx, 0.08, 0);
+        kainanRoofPivot.add(fX);
+    }
+    for (const sz of [-17.85, 17.85]) {
+        const fZ = new THREE.Mesh(new THREE.BoxGeometry(27.8, 0.42, 0.18), creamMat);
+        fZ.position.set(0, 0.08, sz);
+        kainanRoofPivot.add(fZ);
+    }
+
+    // Longitudinal timber support beams at kx = -11.5, 0, +11.5 directly under the rafters
     for (const kx of [-11.5, 0, 11.5]) {
-        for (const kz of [-15, 0, 15]) {
-            if (kx === 0 && kz === 0) continue;
-            const post = new THREE.Mesh(kPostGeo, timberMat);
-            post.position.set(kx, 3.1, kz);
+        const beamY = kRoofHeightAt(kx) - 0.34;
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.36, 32.0), timberMat);
+        beam.position.set(kx, beamY, 0);
+        kainanGroup.add(beam);
+    }
+
+    // Timber posts dynamically sized per X-column so every post locks flush into its top beam!
+    const kPlinthGeo = new THREE.BoxGeometry(0.68, 0.42, 0.68);
+    for (const kx of [-11.5, 0, 11.5]) {
+        const beamBottomY = kRoofHeightAt(kx) - 0.48;
+        const postH = beamBottomY - 0.50;
+        const postGeo = new THREE.CylinderGeometry(0.22, 0.26, postH, 8);
+        for (const kz of [-15, -5, 5, 15]) {
+            if (kx === 0 && (kz === -5 || kz === 5)) continue; // Keep open dining center clear
+            const plinth = new THREE.Mesh(kPlinthGeo, concreteMat);
+            plinth.position.set(kx, 0.71, kz);
+            kainanGroup.add(plinth);
+
+            const post = new THREE.Mesh(postGeo, timberMat);
+            post.position.set(kx, 0.50 + postH / 2, kz);
             post.castShadow = true;
             kainanGroup.add(post);
+
+            // Diagonal knee-brace brackets at top of outer posts
+            if (kx !== 0) {
+                const brace = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 1.35), timberMat);
+                brace.position.set(kx, beamBottomY - 0.42, kz + (kz < 0 ? 0.48 : -0.48));
+                brace.rotation.x = kz < 0 ? -0.78 : 0.78;
+                kainanGroup.add(brace);
+            }
         }
     }
 
-    // Back Kitchen Counter & Display Glass
-    const counterBase = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.6, 18), creamMat);
-    counterBase.position.set(-9.5, 1.05, -2);
+    // Back Kitchen Sawali Partition, Tiled Serving Counter & Flush Display Showcase (Zero Overhang!)
+    const sawaliMatK = new THREE.MeshStandardMaterial({ color: 0xA8804C, roughness: 0.88 });
+    const kSawali = new THREE.Mesh(new THREE.BoxGeometry(0.26, 3.8, 20.0), sawaliMatK);
+    kSawali.position.set(-11.35, 2.4, -2);
+    kainanGroup.add(kSawali);
+
+    const counterBase = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.45, 18.0), creamMat);
+    counterBase.position.set(-9.4, 1.225, -2);
+    counterBase.castShadow = true;
     kainanGroup.add(counterBase);
-    const counterTop = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.16, 18.2), maroonMat);
-    counterTop.position.set(-9.5, 1.9, -2);
+
+    const counterTop = new THREE.Mesh(new THREE.BoxGeometry(3.3, 0.14, 18.4), new THREE.MeshStandardMaterial({ color: 0xE2E8F0, roughness: 0.32 }));
+    counterTop.position.set(-9.4, 2.02, -2);
     kainanGroup.add(counterTop);
 
-    // Dedicated Charcoal Grilling Station (Ihawan) with Glowing Embers & Chimney Hood
+    // Glass seafood showcase sitting squarely ON TOP of the serving counter (y = 2.09..2.99)
+    const kGlassCase = new THREE.Mesh(
+        new THREE.BoxGeometry(1.5, 0.90, 9.0),
+        new THREE.MeshStandardMaterial({ color: 0xBAE6FD, roughness: 0.12, transparent: true, opacity: 0.42 })
+    );
+    kGlassCase.position.set(-9.0, 2.54, -2);
+    kainanGroup.add(kGlassCase);
+
+    // Fresh seafood platters inside the display case
+    for (let pz = -5.2; pz <= 1.2; pz += 2.1) {
+        const tray = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.08, 1.45), steelMat);
+        tray.position.set(-9.0, 2.14, pz);
+        kainanGroup.add(tray);
+        const fishP = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.14, 1.05), fishSilver);
+        fishP.position.set(-9.0, 2.24, pz);
+        kainanGroup.add(fishP);
+    }
+
+    // Dedicated Charcoal Grilling Station (Ihawan) with Glowing Embers, Fish Skewers & Exhaust Hood
     const grillGroup = new THREE.Group();
     grillGroup.position.set(7.5, 0.5, 11.5);
     kainanGroup.add(grillGroup);
@@ -1751,26 +1958,31 @@ def generate_3d_digital_twin_html() -> str:
     grillGrate.position.y = 1.62;
     grillGroup.add(grillGrate);
 
-    // Exhaust Hood & Vertical Metal Chimney Flue
-    const hood = new THREE.Mesh(new THREE.ConeGeometry(2.8, 1.8, 4), steelMat);
+    for (let fx = -1.3; fx <= 1.3; fx += 0.65) {
+        const gFish = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.85), new THREE.MeshStandardMaterial({ color: 0x7C2D12, roughness: 0.7 }));
+        gFish.position.set(fx, 1.72, 0);
+        grillGroup.add(gFish);
+    }
+
+    // Exhaust Hood + Vertical Metal Chimney Flue piercing cleanly through the sloped roof
+    const hood = new THREE.Mesh(new THREE.ConeGeometry(2.6, 1.6, 4), steelMat);
     hood.rotation.y = Math.PI / 4;
-    hood.position.y = 4.2;
+    hood.position.y = 3.85;
     grillGroup.add(hood);
 
-    const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 4.6, 8), steelMat);
-    chimney.position.y = 6.9;
+    const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.46, 4.4, 8), steelMat);
+    chimney.position.y = 6.55;
     grillGroup.add(chimney);
 
-    const grillGlow = new THREE.PointLight(0xFB923C, 2.2, 26, 1.6);
-    grillGlow.position.set(0, 2.4, 0);
-    grillGroup.add(grillGlow);
-    harborFloodLights.push(grillGlow);
+    const chimneyCap = new THREE.Mesh(new THREE.ConeGeometry(0.72, 0.38, 8), steelMat);
+    chimneyCap.position.y = 8.95;
+    grillGroup.add(chimneyCap);
 
-    // Waterfront Wooden Dining Tables & Benches + Diners
+    // Waterfront Wooden Dining Tables & Benches (diners & server handled cleanly in Section 7F!)
     const woodTableMat = new THREE.MeshStandardMaterial({ color: 0x92400E, roughness: 0.75 });
     const dTableGeo = new THREE.BoxGeometry(2.6, 0.16, 4.2);
     const dBenchGeo = new THREE.BoxGeometry(0.65, 0.14, 4.0);
-    [[-1.5, -9], [5.8, -9], [-1.5, 0], [5.8, 0], [-1.5, 9]].forEach((pos, idx) => {
+    [[-1.5, -9], [5.8, -9], [-1.5, 0], [5.8, 0], [-1.5, 9]].forEach((pos) => {
         const tg = new THREE.Group();
         tg.position.set(pos[0], 0.5, pos[1]);
         const top = new THREE.Mesh(dTableGeo, woodTableMat);
@@ -1786,28 +1998,27 @@ def generate_3d_digital_twin_html() -> str:
             tg.add(bench);
         }
         kainanGroup.add(tg);
-        if (idx % 2 === 0) addPerson(kainanGroup, pos[0] + 1.85, 0.5, pos[1], shirtPalette[(idx + 2) % 6], -Math.PI / 2);
     });
 
-    // Kainan Warm Dining Lantern & Signboard
-    const kainanLight = new THREE.PointLight(0xFBBF24, 2.4, 52, 1.4);
-    kainanLight.position.set(0, 5.2, 0);
+    // Single Consolidated Warm Kainan PointLight (60 FPS optimized!) + Dual Signboards
+    const kainanLight = new THREE.PointLight(0xFBBF24, 2.6, 56, 1.4);
+    kainanLight.position.set(2, 4.8, 2);
     kainanGroup.add(kainanLight);
     harborFloodLights.push(kainanLight);
 
     const kainanSignTex = createSignTexture('PALUTO & IHAWAN', 'FRESH GRILL · KAINAN', '#7C2D12', '#FBBF24', '#FEF3C7');
-    const kainanSign = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 2.6), new THREE.MeshBasicMaterial({ map: kainanSignTex }));
+    const kainanSign = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 2.4), new THREE.MeshBasicMaterial({ map: kainanSignTex }));
     kainanSign.rotation.y = Math.PI / 2;
-    kainanSign.position.set(13.2, 5.4, 0);
+    kainanSign.position.set(13.98, kRoofHeightAt(13.8) + 0.15, 0);
     kainanGroup.add(kainanSign);
 
-    const kainanSignBack = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 2.6), new THREE.MeshBasicMaterial({ map: kainanSignTex }));
+    const kainanSignBack = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 2.4), new THREE.MeshBasicMaterial({ map: kainanSignTex }));
     kainanSignBack.rotation.y = -Math.PI / 2;
-    kainanSignBack.position.set(-13.2, 5.4, 0);
+    kainanSignBack.position.set(-13.98, kRoofHeightAt(-13.8) + 0.15, 0);
     kainanGroup.add(kainanSignBack);
 
-    // Rising Grill Smoke Particle Pool (soft drifting charcoal smoke above the ihawan chimney)
-    const smokeOrigin = new THREE.Vector3(-52.5, DECK_Y + 9.8, 107.5);
+    // Rising Grill Smoke Particle Pool cleanly anchored to chimney flue top
+    const smokeOrigin = new THREE.Vector3(-52.5, DECK_Y + 9.2, 107.5);
     const smokePuffs = [];
     for (let si = 0; si < 14; si++) {
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -1911,8 +2122,14 @@ def generate_3d_digital_twin_html() -> str:
     // Procedural Delivery Fish Trucks, Customer Cars, Tricycles & Motorcycles
     const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9 });
     const glassCarMat = new THREE.MeshStandardMaterial({ color: 0x0EA5E9, roughness: 0.15, metalness: 0.4 });
+    const STATIC_LAND_OBSTACLES = [];
+    function registerStaticBox(x, z, w, l, rotY) {
+        const c = Math.abs(Math.cos(rotY || 0)), s = Math.abs(Math.sin(rotY || 0));
+        STATIC_LAND_OBSTACLES.push({ x: x, z: z, hx: (c * w + s * l) * 0.5, hz: (s * w + c * l) * 0.5 });
+    }
 
     function addDeliveryTruck(x, z, rotY, cabHex) {
+        registerStaticBox(x, z, 3.2, 8.6, rotY);
         const g = new THREE.Group();
         g.position.set(x, DECK_Y, z);
         g.rotation.y = rotY;
@@ -1940,6 +2157,7 @@ def generate_3d_digital_twin_html() -> str:
     }
 
     function addCustomerCar(x, z, rotY, colorHex) {
+        registerStaticBox(x, z, 2.3, 4.8, rotY);
         const g = new THREE.Group();
         g.position.set(x, DECK_Y, z);
         g.rotation.y = rotY;
@@ -1967,26 +2185,467 @@ def generate_3d_digital_twin_html() -> str:
         scene.add(g);
     }
 
-    function addTricycle(x, z, rotY, colorHex) {
+    // Shared Vehicle Chrome, Cushion, Light & Rim Materials
+    const sharedWhiteMat = new THREE.MeshStandardMaterial({ color: 0xF8FAFC, roughness: 0.38 });
+    const chromeMat      = new THREE.MeshStandardMaterial({ color: 0xE2E8F0, roughness: 0.20, metalness: 0.88 });
+    const darkTrimMat    = new THREE.MeshStandardMaterial({ color: 0x1E293B, roughness: 0.72, metalness: 0.25 });
+    const cushionMat     = new THREE.MeshStandardMaterial({ color: 0x1E3A5F, roughness: 0.85 });
+    const canopyRoofMat  = new THREE.MeshStandardMaterial({ color: 0x333042, roughness: 0.65 });
+    const canopySkirtMat = new THREE.MeshStandardMaterial({ color: 0x6B212A, roughness: 0.55, transparent: true, opacity: 0.86, side: THREE.DoubleSide });
+    const headLightEmMat = new THREE.MeshStandardMaterial({ color: 0xFFFBEB, emissive: 0xFEF08A, emissiveIntensity: 1.3 });
+    const amberBlinkMat  = new THREE.MeshStandardMaterial({ color: 0xF59E0B, emissive: 0xF59E0B, emissiveIntensity: 0.9 });
+    const tailLightEmMat = new THREE.MeshStandardMaterial({ color: 0x991B1B, emissive: 0xEF4444, emissiveIntensity: 0.9 });
+    nightEmissiveMats.push(headLightEmMat, amberBlinkMat, tailLightEmMat);
+
+    // Helper: Spoked-Look Wheel (dark tire + silver rim + hub)
+    const _tireGeo = new THREE.CylinderGeometry(0.37, 0.37, 0.16, 14); _tireGeo.rotateZ(Math.PI / 2);
+    const _rimGeo  = new THREE.CylinderGeometry(0.24, 0.24, 0.18, 12); _rimGeo.rotateZ(Math.PI / 2);
+    const _hubGeo  = new THREE.CylinderGeometry(0.08, 0.08, 0.22, 8);  _hubGeo.rotateZ(Math.PI / 2);
+    function makeSpokedWheel() {
+        const wg = new THREE.Group();
+        wg.add(new THREE.Mesh(_tireGeo, wheelMat));
+        wg.add(new THREE.Mesh(_rimGeo, chromeMat));
+        wg.add(new THREE.Mesh(_hubGeo, darkTrimMat));
+        return wg;
+    }
+
+    // Helper: Front TODA Plate Decal Canvas Texture (e.g. "M-TODA 281 / Mercedes")
+    function createTodaNoseTexture(bgCss, numStr) {
+        const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = bgCss; ctx.fillRect(0, 0, 256, 256);
+        ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(0, 0, 256, 24);
+        ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = 'bold 34px Inter, Arial, sans-serif'; ctx.fillText('M-TODA', 128, 62);
+        ctx.font = '800 84px Inter, Arial, sans-serif'; ctx.fillText(numStr, 128, 146);
+        ctx.font = 'italic 600 26px Georgia, serif'; ctx.fillText('Mercedes', 128, 214);
+        const tex = new THREE.CanvasTexture(c); tex.needsUpdate = true; return tex;
+    }
+
+    // Detailed Motorcycle Builder (Forward = +Z) — used standalone AND mounted on TODA Tricycles
+    function buildDetailedMotorcycle(tankHex, withFishBox) {
         const g = new THREE.Group();
+        const tankMat = new THREE.MeshStandardMaterial({ color: tankHex, roughness: 0.30, metalness: 0.45 });
+
+        const wF = makeSpokedWheel(); wF.position.set(0, 0.37, 0.86); g.add(wF);
+        const wR = makeSpokedWheel(); wR.position.set(0, 0.37, -0.78); g.add(wR);
+
+        // Front chrome mudguard curving over front wheel
+        const fFender = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.06, 6, 12, Math.PI * 0.65), chromeMat);
+        fFender.rotation.y = Math.PI / 2; fFender.rotation.z = 0.52; fFender.position.set(0, 0.39, 0.86); g.add(fFender);
+
+        // Twin telescopic forks + dark gaiters
+        for (const fx of [-0.13, 0.13]) {
+            const fork = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.96, 6), chromeMat);
+            fork.position.set(fx, 0.82, 0.66); fork.rotation.x = -0.34; g.add(fork);
+            const boot = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.32, 6), darkTrimMat);
+            boot.position.set(fx, 0.68, 0.72); boot.rotation.x = -0.34; g.add(boot);
+        }
+
+        // Engine block + chrome exhaust pipe along left (+X) side
+        const engine = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.36, 0.56), darkTrimMat);
+        engine.position.set(0, 0.56, 0.05); g.add(engine);
+        const muffler = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 1.05, 8), chromeMat);
+        muffler.rotation.x = Math.PI / 2; muffler.position.set(0.24, 0.42, -0.45); g.add(muffler);
+
+        // Sculpted teardrop fuel tank + white racing stripe
+        const tank = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.28, 0.72), tankMat);
+        tank.position.set(0, 0.98, 0.22); tank.castShadow = true; g.add(tank);
+        const tankStripe = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.07, 0.64), sharedWhiteMat);
+        tankStripe.position.set(0, 1.00, 0.22); g.add(tankStripe);
+
+        // Padded long seat
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.17, 0.94), darkTrimMat);
+        seat.position.set(0, 0.91, -0.46); g.add(seat);
+
+        // Swept chrome handlebars, twin gauges, round mirrors, big chrome headlight & amber blinkers
+        const hBar = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.86, 6), chromeMat);
+        hBar.rotation.z = Math.PI / 2; hBar.position.set(0, 1.25, 0.52); g.add(hBar);
+        for (const sx of [-0.38, 0.38]) {
+            const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.16, 6), darkTrimMat);
+            grip.rotation.z = Math.PI / 2; grip.position.set(sx, 1.25, 0.52); g.add(grip);
+            const mStem = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.24, 4), chromeMat);
+            mStem.position.set(sx * 0.85, 1.37, 0.52); g.add(mStem);
+            const mirror = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.03, 8), chromeMat);
+            mirror.rotation.x = Math.PI / 2; mirror.position.set(sx * 0.92, 1.48, 0.52); g.add(mirror);
+            const blink = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 6), amberBlinkMat);
+            blink.position.set(sx * 0.55, 1.12, 0.78); g.add(blink);
+        }
+        const hlShell = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.10, 0.16, 10), chromeMat);
+        hlShell.rotation.x = Math.PI / 2; hlShell.position.set(0, 1.12, 0.78); g.add(hlShell);
+        const hlLens = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.04, 10), headLightEmMat);
+        hlLens.rotation.x = Math.PI / 2; hlLens.position.set(0, 1.12, 0.86); g.add(hlLens);
+
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.10, 0.08), tailLightEmMat);
+        tl.position.set(0, 0.88, -0.94); g.add(tl);
+
+        if (withFishBox) {
+            const box = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.44, 0.56), basinBlue);
+            box.position.set(0, 1.15, -0.80); box.castShadow = true; g.add(box);
+        }
+        return g;
+    }
+
+    // Authentic Philippine TODA Tricycle Builder (Forward = +Z; Sidecar on Rider's Right = -X, Moto on +X)
+    function buildPhilippineTricycle(bodyHex, todaNum, tankHex) {
+        const g = new THREE.Group();
+        const bodyMat = new THREE.MeshStandardMaterial({ color: bodyHex, roughness: 0.40, metalness: 0.18 });
+        const bodyHexCss = '#' + bodyHex.toString(16).padStart(6, '0');
+
+        // 1. Motorcycle on rider's left (+X = +0.58)
+        const moto = buildDetailedMotorcycle(tankHex || 0x991B1B, false);
+        moto.position.set(0.58, 0, 0);
+        g.add(moto);
+
+        // 2. Tubular Steel Chassis Cross-Struts connecting Motorcycle to Sidecar
+        for (const cz of [-0.55, 0.15, 0.62]) {
+            const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.78, 6), darkTrimMat);
+            strut.rotation.z = Math.PI / 2;
+            strut.position.set(0.18, 0.46, cz);
+            g.add(strut);
+        }
+
+        // 3. Sidecar Cabin Group (centered at X = -0.58)
+        const sc = new THREE.Group();
+        sc.position.set(-0.58, 0, -0.05);
+        g.add(sc);
+
+        // Sidecar floor pan & curved lower front apron cowling
+        const floorPan = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.12, 1.98), bodyMat);
+        floorPan.position.set(0, 0.40, 0); floorPan.castShadow = true; sc.add(floorPan);
+
+        const noseLower = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.82, 0.62), bodyMat);
+        noseLower.position.set(0, 0.82, 0.72); noseLower.castShadow = true; sc.add(noseLower);
+
+        // Curved front nose bumper lip + TODA Decal Plate ("M-TODA 281 / Mercedes")
+        const noseBump = new THREE.Mesh(new THREE.BoxGeometry(1.20, 0.24, 0.74), bodyMat);
+        noseBump.position.set(0, 0.50, 0.78); sc.add(noseBump);
+
+        const todaTex = createTodaNoseTexture(bodyHexCss, todaNum || '281');
+        const todaPlate = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.66), new THREE.MeshBasicMaterial({ map: todaTex }));
+        todaPlate.position.set(0, 0.88, 1.04); sc.add(todaPlate);
+
+        // Sidecar angled front windshield with black rubber trim + white eyebrow visor
+        const wsFrame = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.58, 0.07), darkTrimMat);
+        wsFrame.position.set(0, 1.48, 0.86); wsFrame.rotation.x = -0.22; sc.add(wsFrame);
+        const wsGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.46), glassCarMat);
+        wsGlass.position.set(0, 1.48, 0.90); wsGlass.rotation.x = -0.22; sc.add(wsGlass);
+        const visor = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.18, 0.28), sharedWhiteMat);
+        visor.position.set(0, 1.82, 0.88); visor.rotation.x = 0.18; sc.add(visor);
+
+        // Rear enclosed cabin back & upper side walls (leaving clean open passenger doorway on outer side!)
+        const backWall = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.46, 0.16), bodyMat);
+        backWall.position.set(0, 1.15, -0.92); backWall.castShadow = true; sc.add(backWall);
+
+        const innerWall = new THREE.Mesh(new THREE.BoxGeometry(0.10, 1.44, 1.55), bodyMat);
+        innerWall.position.set(0.52, 1.14, -0.15); sc.add(innerWall);
+
+        const outerRearWall = new THREE.Mesh(new THREE.BoxGeometry(0.10, 1.44, 0.65), bodyMat);
+        outerRearWall.position.set(-0.52, 1.14, -0.62); sc.add(outerRearWall);
+
+        // White vertical entry grab pillar framing the open doorway (just like reference photo!)
+        const entryPillar = new THREE.Mesh(new THREE.BoxGeometry(0.10, 1.38, 0.12), sharedWhiteMat);
+        entryPillar.position.set(-0.54, 1.16, 0.58); sc.add(entryPillar);
+
+        // Interior Navy-Blue Cushioned Passenger Bench Seat & Backrest
+        const seatBase = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.22, 0.68), cushionMat);
+        seatBase.position.set(0, 0.66, -0.45); sc.add(seatBase);
+        const seatBack = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.72, 0.18), cushionMat);
+        seatBack.position.set(0, 1.10, -0.76); seatBack.rotation.x = -0.12; sc.add(seatBack);
+
+        // Contoured Sidecar Roof + Rear Chrome Luggage Rack
+        const scRoof = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.16, 1.94), bodyMat);
+        scRoof.position.set(0, 1.92, -0.02); scRoof.castShadow = true; sc.add(scRoof);
+        const rack = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.06, 0.36), chromeMat);
+        rack.position.set(0, 1.25, -1.14); sc.add(rack);
+
+        // Outer Sidecar Wheel + Curved Arched Fender + Chrome Side Bumper Rail
+        const sideW = makeSpokedWheel();
+        sideW.position.set(-0.74, 0.37, -0.42); sc.add(sideW);
+        const sideFender = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.085, 6, 14, Math.PI * 0.92), bodyMat);
+        sideFender.rotation.y = Math.PI / 2; sideFender.position.set(-0.74, 0.38, -0.42); sc.add(sideFender);
+        const sideRail = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.92, 6), bodyMat);
+        sideRail.rotation.x = Math.PI / 2; sideRail.position.set(-0.88, 0.44, -0.42); sc.add(sideRail);
+
+        // 4. Separate Driver Overhead Rain/Sun Canopy (Trapal) with Maroon Valance Skirt & Steel Struts!
+        const canopyG = new THREE.Group();
+        canopyG.position.set(0.54, 2.26, -0.04);
+        canopyG.rotation.z = -0.07;
+        const cTop = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.10, 1.72), canopyRoofMat);
+        cTop.castShadow = true; canopyG.add(cTop);
+        const cSkirtF = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.24, 0.05), canopySkirtMat);
+        cSkirtF.position.set(0, -0.14, 0.84); canopyG.add(cSkirtF);
+        const cSkirtS = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.24, 1.70), canopySkirtMat);
+        cSkirtS.position.set(0.60, -0.14, 0); canopyG.add(cSkirtS);
+        g.add(canopyG);
+
+        // Tubular steel canopy support struts connecting sidecar roof to driver canopy
+        for (const sz of [-0.62, 0.56]) {
+            const st = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.62, 5), darkTrimMat);
+            st.position.set(0.05, 2.08, sz); st.rotation.z = -0.62; g.add(st);
+        }
+
+        return g;
+    }
+
+    function addTricycle(x, z, rotY, colorHex, todaNum, tankHex) {
+        registerStaticBox(x, z, 2.3, 2.2, rotY);
+        const g = buildPhilippineTricycle(colorHex, todaNum, tankHex);
         g.position.set(x, DECK_Y, z);
         g.rotation.y = rotY;
-        const sidecar = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.45, 2.1), new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.45 }));
-        sidecar.position.set(0.6, 1.05, 0);
-        sidecar.castShadow = true;
-        g.add(sidecar);
-        const moto = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.85, 2.1), wheelMat);
-        moto.position.set(-0.45, 0.75, 0);
-        g.add(moto);
         scene.add(g);
     }
 
-    // Delivery trucks staged near Pandawan fish market loading bay
-    addDeliveryTruck(-82, -32, -Math.PI / 2, 0x0284C7);
-    addDeliveryTruck(-82, -10, -Math.PI / 2, 0xDC2626);
-    addDeliveryTruck(-82, 12,  -Math.PI / 2, 0x1E293B);
+    // Open-Bed / Stake-Side Cargo Fish Truck loaded with multiple blue fish crates (Forward = +Z)
+    function buildCargoFishTruck(cabHex, withCrates) {
+        const g = new THREE.Group();
+        const cabMat = new THREE.MeshStandardMaterial({ color: cabHex || 0x0284C7, roughness: 0.38, metalness: 0.25 });
+        const bedMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72 });
+        const railMat= new THREE.MeshStandardMaterial({ color: 0x1D4ED8, roughness: 0.55 });
 
-    // Customer cars & local tricycles parked neatly in customer parking stalls
+        // Steel flatbed deck & side stake rails
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(3.15, 0.28, 6.2), bedMat);
+        deck.position.set(0, 1.02, -1.2); deck.castShadow = true; g.add(deck);
+        const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.92, 6.1), railMat);
+        sideL.position.set(-1.52, 1.58, -1.2); g.add(sideL);
+        const sideR = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.92, 6.1), railMat);
+        sideR.position.set(1.52, 1.58, -1.2); g.add(sideR);
+        const tailGate = new THREE.Mesh(new THREE.BoxGeometry(3.05, 0.92, 0.12), railMat);
+        tailGate.position.set(0, 1.58, -4.25); g.add(tailGate);
+        const headBoard = new THREE.Mesh(new THREE.BoxGeometry(3.05, 1.65, 0.14), railMat);
+        headBoard.position.set(0, 1.92, 1.82); g.add(headBoard);
+
+        // Multi-stack blue fish crates packed with fish inside bed
+        const crateLoad = new THREE.Group();
+        const crStack = createFishCrateStack(3, 4, 2, 1.06);
+        crStack.position.set(0, 1.16, -1.2);
+        crateLoad.add(crStack);
+        crateLoad.visible = (withCrates !== false);
+        g.add(crateLoad);
+        g.userData.crateLoad = crateLoad;
+
+        // Forward cab + windshield + headlights + tail-lights
+        const cab = new THREE.Mesh(new THREE.BoxGeometry(3.0, 2.15, 2.35), cabMat);
+        cab.position.set(0, 1.82, 3.1); cab.castShadow = true; g.add(cab);
+        const wind = new THREE.Mesh(new THREE.PlaneGeometry(2.55, 0.95), glassCarMat);
+        wind.position.set(0, 2.22, 4.29); g.add(wind);
+        const grille = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.52, 0.08), darkTrimMat);
+        grille.position.set(0, 1.32, 4.29); g.add(grille);
+        for (const hx of [-1.05, 1.05]) {
+            const hl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.22, 0.08), headLightEmMat);
+            hl.position.set(hx, 1.25, 4.29); g.add(hl);
+            const tl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.20, 0.08), tailLightEmMat);
+            tl.position.set(hx, 0.96, -4.32); g.add(tl);
+        }
+
+        const wGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.42, 12); wGeo.rotateZ(Math.PI / 2);
+        for (const wx of [-1.52, 1.52]) {
+            for (const wz of [-3.3, -2.0, 3.0]) {
+                const w = new THREE.Mesh(wGeo, wheelMat); w.position.set(wx, 0.55, wz); g.add(w);
+            }
+        }
+        return g;
+    }
+
+    // Heavy Semi-Trailer Hauler ("Howler") w/ Blue Curtain Frame & Stacked Fish Crates (Forward = +Z)
+    function buildFishHaulerTruck(cabHex, tarpHex, withCrates) {
+        const g = new THREE.Group();
+        const cabMat  = new THREE.MeshStandardMaterial({ color: cabHex || 0xF8FAFC, roughness: 0.32, metalness: 0.22 });
+        const tarpMat = new THREE.MeshStandardMaterial({ color: tarpHex || 0x2563EB, roughness: 0.58, side: THREE.DoubleSide });
+        const chassisMat = new THREE.MeshStandardMaterial({ color: 0x1E293B, roughness: 0.78 });
+
+        // Tractor Unit (Front +Z: z = 2.6..5.4)
+        const tractorChassis = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.45, 4.6), chassisMat);
+        tractorChassis.position.set(0, 0.86, 3.2); g.add(tractorChassis);
+        const cabBody = new THREE.Mesh(new THREE.BoxGeometry(2.95, 2.75, 2.65), cabMat);
+        cabBody.position.set(0, 2.32, 3.95); cabBody.castShadow = true; g.add(cabBody);
+        // Aerodynamic roof spoiler (like Scania/Volvo semi in reference image!)
+        const roofSpoiler = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.62, 1.45), cabMat);
+        roofSpoiler.position.set(0, 3.92, 3.35); roofSpoiler.rotation.x = 0.22; g.add(roofSpoiler);
+        const wind = new THREE.Mesh(new THREE.PlaneGeometry(2.55, 1.15), glassCarMat);
+        wind.position.set(0, 2.82, 5.29); g.add(wind);
+        const grille = new THREE.Mesh(new THREE.BoxGeometry(2.05, 1.05, 0.12), darkTrimMat);
+        grille.position.set(0, 1.72, 5.29); g.add(grille);
+        for (const hx of [-1.05, 1.05]) {
+            const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.1), headLightEmMat);
+            hl.position.set(hx, 1.28, 5.29); g.add(hl);
+        }
+
+        // Long Semi-Trailer Flatbed (z = -5.4..+2.2) with Half-Open Blue Curtain Frame so crates are visible!
+        const tBed = new THREE.Mesh(new THREE.BoxGeometry(3.15, 0.34, 7.6), chassisMat);
+        tBed.position.set(0, 1.15, -1.6); tBed.castShadow = true; g.add(tBed);
+        const tFrontWall = new THREE.Mesh(new THREE.BoxGeometry(3.12, 2.65, 0.18), sharedWhiteMat);
+        tFrontWall.position.set(0, 2.62, 2.1); g.add(tFrontWall);
+        const tRearFrame = new THREE.Mesh(new THREE.BoxGeometry(3.12, 2.65, 0.22), tarpMat);
+        tRearFrame.position.set(0, 2.62, -5.3); g.add(tRearFrame);
+        const tRoof = new THREE.Mesh(new THREE.BoxGeometry(3.18, 0.16, 7.6), sharedWhiteMat);
+        tRoof.position.set(0, 3.98, -1.6); tRoof.castShadow = true; g.add(tRoof);
+
+        // Low side curtain boards + top rails leaving mid-bay open to showcase packed crates of fish!
+        for (const sx of [-1.54, 1.54]) {
+            const lowSide = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.85, 7.4), tarpMat);
+            lowSide.position.set(sx, 1.72, -1.6); g.add(lowSide);
+            const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.28, 7.5), tarpMat);
+            topRail.position.set(sx, 3.82, -1.6); g.add(topRail);
+            for (const pz of [-5.2, -2.8, -0.4, 2.0]) {
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.75, 0.14), chromeMat);
+                post.position.set(sx, 2.60, pz); g.add(post);
+            }
+        }
+
+        // Dense Multi-Tier Payload of Blue Fish Crates inside the Hauler Trailer!
+        const crateLoad = new THREE.Group();
+        const crStack = createFishCrateStack(3, 5, 3, 1.12);
+        crStack.position.set(0, 1.32, -1.6);
+        crateLoad.add(crStack);
+        crateLoad.visible = (withCrates !== false);
+        g.add(crateLoad);
+        g.userData.crateLoad = crateLoad;
+
+        // Multi-Axle Heavy Wheels (front steer + tandem drive + tri-axle trailer!)
+        const wGeo = new THREE.CylinderGeometry(0.56, 0.56, 0.44, 12); wGeo.rotateZ(Math.PI / 2);
+        for (const wx of [-1.45, 1.45]) {
+            for (const wz of [-4.6, -3.3, -2.0, 1.8, 3.1, 4.4]) {
+                const w = new THREE.Mesh(wGeo, wheelMat); w.position.set(wx, 0.56, wz); g.add(w);
+            }
+        }
+        return g;
+    }
+
+    // Stretched Authentic Philippine Passenger Jeepney ("BASUD - MERCEDES") with Seated Passengers (Zero Fish Crates!)
+    function buildPhilippineJeepney(routeText, subText) {
+        const g = new THREE.Group();
+        const redMat   = new THREE.MeshStandardMaterial({ color: 0xEF4444, roughness: 0.36, metalness: 0.22 });
+        const tealMat  = new THREE.MeshStandardMaterial({ color: 0x0284C7, roughness: 0.38, metalness: 0.25 });
+        const goldMat  = new THREE.MeshStandardMaterial({ color: 0xF59E0B, roughness: 0.45 });
+        const chromeS  = new THREE.MeshStandardMaterial({ color: 0xCBD5E1, roughness: 0.25, metalness: 0.85 });
+
+        // Wide Teal Front Bumper & Red Stretched Engine Hood (+Z Front)
+        const bumper = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.48, 0.42), tealMat);
+        bumper.position.set(0, 0.58, 3.65); bumper.castShadow = true; g.add(bumper);
+        const hood = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.88, 1.75), redMat);
+        hood.position.set(0, 1.06, 2.68); hood.castShadow = true; g.add(hood);
+        for (let gx = -0.45; gx <= 0.45; gx += 0.18) {
+            const slat = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.56, 0.08), chromeS);
+            slat.position.set(gx, 1.04, 3.57); g.add(slat);
+        }
+        for (const hx of [-0.72, 0.72]) {
+            const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.12, 10), headLightEmMat);
+            hl.rotation.x = Math.PI / 2; hl.position.set(hx, 1.18, 3.57); g.add(hl);
+            const tl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.08), tailLightEmMat);
+            tl.position.set(hx, 0.92, -3.94); g.add(tl);
+        }
+
+        // Stretched Long Philippine PUJ Passenger Cabin (length 5.65m, z = -3.9 to +1.75)
+        const cabBase = new THREE.Mesh(new THREE.BoxGeometry(2.20, 0.88, 5.65), sharedWhiteMat);
+        cabBase.position.set(0, 1.02, -1.08); cabBase.castShadow = true; g.add(cabBase);
+        const sideStripes = new THREE.Mesh(new THREE.BoxGeometry(2.24, 0.24, 5.62), tealMat);
+        sideStripes.position.set(0, 1.38, -1.08); g.add(sideStripes);
+        // Side Route Sign Strip ("MERCEDES <-> BASUD") on both sides
+        const sideRteTex = createSignTexture('MERCEDES ⇄ BASUD', 'CAMARINES NORTE PUJ', '#1E3A8A', '#FACC15', '#FFFFFF');
+        const sideRteMat = new THREE.MeshBasicMaterial({ map: sideRteTex });
+        for (const sx of [-1.13, 1.13]) {
+            const sr = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.42), sideRteMat);
+            sr.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2;
+            sr.position.set(sx, 0.92, -1.0); g.add(sr);
+        }
+
+        // Long Jeepney Roof + Chromed Handrails + 4 Window Stanchions per Side
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.18, 5.88), redMat);
+        roof.position.set(0, 2.40, -1.02); roof.castShadow = true; g.add(roof);
+        for (const px of [-1.04, 1.04]) {
+            for (const pz of [1.72, 0.02, -1.72, -3.65]) {
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.96, 0.14), tealMat);
+                post.position.set(px, 1.88, pz); g.add(post);
+            }
+            const topBar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 5.4, 6), chromeS);
+            topBar.rotation.x = Math.PI / 2; topBar.position.set(px * 0.72, 2.26, -1.0); g.add(topBar);
+        }
+
+        // Rear entry step & vertical chrome grab handle
+        const rearStep = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.14, 0.42), chromeS);
+        rearStep.position.set(0, 0.48, -4.02); g.add(rearStep);
+        const grabBar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.45, 6), chromeS);
+        grabBar.position.set(0.65, 1.65, -3.90); g.add(grabBar);
+
+        // Front Illuminated Overhead Route Signboard ("BASUD - MERCEDES")
+        const signTex = createSignTexture(routeText || 'BASUD - MERCEDES', subText || 'PASSENGER JEEPNEY', '#F59E0B', '#DC2626', '#7F1D1D');
+        const signBoard = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.54, 0.18), goldMat);
+        signBoard.position.set(0, 2.70, 1.86); g.add(signBoard);
+        const signFace = new THREE.Mesh(new THREE.PlaneGeometry(1.78, 0.46), new THREE.MeshBasicMaterial({ map: signTex }));
+        signFace.position.set(0, 2.70, 1.96); g.add(signFace);
+
+        // Windshield frame + spare tire on left cowl
+        const windGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.82, 0.64), glassCarMat);
+        windGlass.position.set(0, 1.86, 1.76); windGlass.rotation.x = -0.18; g.add(windGlass);
+        const spareTire = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.24, 12), wheelMat);
+        spareTire.rotation.z = Math.PI / 2; spareTire.position.set(-1.20, 1.18, 1.45); g.add(spareTire);
+        const spareCap = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.26, 12), sharedWhiteMat);
+        spareCap.rotation.z = Math.PI / 2; spareCap.position.set(-1.20, 1.18, 1.45); g.add(spareCap);
+
+        // Two Longitudinal Padded Passenger Benches Facing Inward + Real Seated Passengers & Driver!
+        for (const bx of [-0.76, 0.76]) {
+            const bench = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.24, 4.45), cushionMat);
+            bench.position.set(bx, 0.96, -1.35); g.add(bench);
+        }
+        const passShirts = [0x38BDF8, 0xFACC15, 0x10B981, 0xEC4899, 0xF97316, 0xE2E8F0];
+        const passCoords = [
+            { x: -0.72, z: -0.10, ry: Math.PI / 2 },  { x: 0.72, z: -0.25, ry: -Math.PI / 2 },
+            { x: -0.72, z: -1.45, ry: Math.PI / 2 },  { x: 0.72, z: -1.60, ry: -Math.PI / 2 },
+            { x: -0.72, z: -2.80, ry: Math.PI / 2 },  { x: 0.72, z: -2.95, ry: -Math.PI / 2 },
+            { x:  0.46, z:  1.15, ry: 0.0 } // Seated Jeepney Driver behind steering wheel!
+        ];
+        passCoords.forEach((pc, pi) => {
+            const pg = new THREE.Group();
+            pg.position.set(pc.x, 1.04, pc.z);
+            pg.rotation.y = pc.ry;
+            const pShirt = new THREE.MeshStandardMaterial({ color: pi === 6 ? 0x1E3A8A : passShirts[pi % passShirts.length], roughness: 0.72 });
+            const legs = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.28, 0.34), pantsMat);
+            legs.position.set(0, -0.02, 0.14); pg.add(legs);
+            const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.22, 0.56, 7), pShirt);
+            torso.position.set(0, 0.32, 0); pg.add(torso);
+            const hd = new THREE.Mesh(new THREE.SphereGeometry(0.17, 7, 7), skinMat);
+            hd.position.set(0, 0.74, 0); pg.add(hd);
+            g.add(pg);
+        });
+
+        const wGeo = new THREE.CylinderGeometry(0.46, 0.46, 0.35, 12); wGeo.rotateZ(Math.PI / 2);
+        for (const wx of [-1.15, 1.15]) {
+            for (const wz of [-2.85, 2.45]) {
+                const w = new THREE.Mesh(wGeo, wheelMat); w.position.set(wx, 0.46, wz); g.add(w);
+            }
+        }
+        return g;
+    }
+
+    // Delivery / Cargo trucks & Heavy Hauler staged near Pandawan fish market loading bay
+    addDeliveryTruck(-82, 12,  -Math.PI / 2, 0x1E293B);
+    const parkedCargoA = buildCargoFishTruck(0x0284C7, true);
+    parkedCargoA.position.set(-82, DECK_Y, -32); parkedCargoA.rotation.y = -Math.PI / 2; scene.add(parkedCargoA);
+    registerStaticBox(-82, -32, 3.2, 8.6, -Math.PI / 2);
+    const parkedCargoB = buildCargoFishTruck(0xDC2626, true);
+    parkedCargoB.position.set(-82, DECK_Y, -10); parkedCargoB.rotation.y = -Math.PI / 2; scene.add(parkedCargoB);
+    registerStaticBox(-82, -10, 3.2, 8.6, -Math.PI / 2);
+    const parkedHauler = buildFishHaulerTruck(0xF8FAFC, 0x2563EB, true);
+    parkedHauler.position.set(-83, DECK_Y, -54); parkedHauler.rotation.y = -Math.PI / 2; scene.add(parkedHauler);
+    registerStaticBox(-83, -54, 3.2, 10.8, -Math.PI / 2);
+
+    // Basud Passenger Jeepney & TODA Terminal parked beside South Loading Bay (no crates!)
+    const parkedBasudJeep = buildPhilippineJeepney('BASUD - MERCEDES', 'CAM. NORTE PUJ');
+    parkedBasudJeep.position.set(-83, DECK_Y, 34); parkedBasudJeep.rotation.y = -Math.PI / 2; scene.add(parkedBasudJeep);
+    registerStaticBox(-83, 34, 2.4, 7.6, -Math.PI / 2);
+
+    // Basud Jeepney & TODA Terminal Signboard
+    const basudTermGroup = new THREE.Group();
+    basudTermGroup.position.set(-79.5, DECK_Y, 58);
+    const btPole = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.12, 3.6, 6), steelMat);
+    btPole.position.y = 1.8; basudTermGroup.add(btPole);
+    const btTex = createSignTexture('BASUD TODA & PUJ', 'PASSENGER TERMINAL', '#0F172A', '#FACC15', '#FFFFFF');
+    const btSign = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.3), new THREE.MeshBasicMaterial({ map: btTex, side: THREE.DoubleSide }));
+    btSign.rotation.y = -Math.PI / 2; btSign.position.set(-0.08, 3.2, 0); basudTermGroup.add(btSign);
+    scene.add(basudTermGroup);
+
+    // Customer cars & authentic Philippine TODA tricycles parked neatly in stalls
     addCustomerCar(-106, -65, Math.PI / 2, 0xE2E8F0);
     addCustomerCar(-106, -48, Math.PI / 2, 0x334155);
     addCustomerCar(-106, -22, Math.PI / 2, 0x1D4ED8);
@@ -1995,10 +2654,10 @@ def generate_3d_digital_twin_html() -> str:
     addCustomerCar(-106, 46,  Math.PI / 2, 0x0F766E);
     addCustomerCar(-106, 63,  Math.PI / 2, 0x475569);
 
-    addTricycle(-106, 72, Math.PI / 2, 0xEAB308);
-    addTricycle(-106, 78, Math.PI / 2, 0x0284C7);
-    addTricycle(-83,  72, 0.2,         0x10B981);
-    addTricycle(-83,  80, -0.1,        0xF97316);
+    addTricycle(-106, 72, Math.PI / 2, 0x2E8B3C, '281', 0x991B1B);
+    addTricycle(-106, 78, Math.PI / 2, 0x0284C7, '014', 0x1E293B);
+    addTricycle(-83,  72, 0.2,         0xEAB308, '088', 0x991B1B);
+    addTricycle(-83,  80, -0.1,        0xEA580C, '105', 0x1D4ED8);
 
     // --- 7E. PORT ACCESS ROAD LOOP, ENTRY GATE & EXIT GATE + TOWN BACKDROP ---
     // Main coastal access road behind parking lot (X = -128) + North Entry & South Exit connectors
@@ -2027,58 +2686,137 @@ def generate_3d_digital_twin_html() -> str:
     exitRoad.position.set(-108, DECK_Y + 0.05, 96);
     scene.add(exitRoad);
 
-    // Build Port Entry & Exit Gate Arches with Guardhouses & Striped Boom Barriers
+    // Build Port Bidirectional Entry & Exit Gates with Steel Gate Wings, Dual Boom Barriers & Manned Guardhouses
     function addPortGate(x, z, title, accentHex) {
         const g = new THREE.Group();
         g.position.set(x, DECK_Y, z);
 
-        // Two concrete gate pillars
+        // Two heavy concrete gate pillars framing the 2-way road lane
         for (const gz of [-7.8, 7.8]) {
-            const pBot = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.4, 1.5), maroonMat);
+            const pBot = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.4, 1.6), maroonMat);
             pBot.position.set(0, 1.2, gz); g.add(pBot);
-            const pTop = new THREE.Mesh(new THREE.BoxGeometry(1.4, 4.4, 1.4), creamMat);
-            pTop.position.set(0, 4.6, gz); g.add(pTop);
+            const pTop = new THREE.Mesh(new THREE.BoxGeometry(1.45, 4.5, 1.45), creamMat);
+            pTop.position.set(0, 4.65, gz); g.add(pTop);
         }
 
-        // Overhead Steel Arch Beam + Readable Signboard
-        const beam = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.8, 17.5), steelMat);
-        beam.position.set(0, 7.2, 0);
+        // Overhead Steel Arch Beam + Readable Bidirectional Signboard ("ENTRY & EXIT")
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.85, 17.8), steelMat);
+        beam.position.set(0, 7.25, 0);
         beam.castShadow = true;
         g.add(beam);
 
-        const sTex = createSignTexture(title, 'MERCEDES FISH PORT', '#0F172A', accentHex, '#F8FAFC');
+        const sTex = createSignTexture(title, 'ENTRY & EXIT · MERCEDES PORT', '#0F172A', accentHex, '#F8FAFC');
         const sMat = new THREE.MeshBasicMaterial({ map: sTex });
-        const sOut = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 2.2), sMat);
-        sOut.rotation.y = -Math.PI / 2; sOut.position.set(-0.65, 7.2, 0); g.add(sOut);
-        const sIn = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 2.2), sMat);
-        sIn.rotation.y = Math.PI / 2; sIn.position.set(0.65, 7.2, 0); g.add(sIn);
+        const sOut = new THREE.Mesh(new THREE.PlaneGeometry(12.8, 2.2), sMat);
+        sOut.rotation.y = -Math.PI / 2; sOut.position.set(-0.7, 7.25, 0); g.add(sOut);
+        const sIn = new THREE.Mesh(new THREE.PlaneGeometry(12.8, 2.2), sMat);
+        sIn.rotation.y = Math.PI / 2; sIn.position.set(0.7, 7.25, 0); g.add(sIn);
 
-        // Guardhouse Booth
-        const guard = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.2, 3.2), creamMat);
-        guard.position.set(0, 1.6, -10.4);
-        guard.castShadow = true;
-        g.add(guard);
-        const gRoof = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.35, 3.8), marketRoofMat);
-        gRoof.position.set(0, 3.35, -10.4);
-        g.add(gRoof);
+        // Manned Port Security Guardhouse (Open Wrap-Around Windows + Interior Desk + Security Sign + Beacon)
+        const ghX = 0.2, ghZ = -10.8;
+        const ghPlinth = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.30, 4.6), concreteMat);
+        ghPlinth.position.set(ghX, 0.15, ghZ); g.add(ghPlinth);
 
-        // Raised Striped Boom Barrier
-        const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 6.2, 6), towerRedMat);
-        boom.position.set(0, 3.2, -5.2);
-        boom.rotation.x = 0.65;
-        g.add(boom);
+        // Lower masonry walls
+        const ghBase = new THREE.Mesh(new THREE.BoxGeometry(4.0, 1.25, 4.0), maroonMat);
+        ghBase.position.set(ghX, 0.92, ghZ); ghBase.castShadow = true; g.add(ghBase);
+
+        // 4 corner structural cream columns framing open security observation windows
+        for (const cx of [-1.75, 1.75]) {
+            for (const cz of [-1.75, 1.75]) {
+                const col = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.15, 0.45), creamMat);
+                col.position.set(ghX + cx, 2.60, ghZ + cz); g.add(col);
+            }
+        }
+        // Translucent security glass panes + pass-through inspection counter ledge
+        const ghGlassMat = new THREE.MeshStandardMaterial({
+            color: 0xBAE6FD, roughness: 0.12, metalness: 0.2, transparent: true, opacity: 0.32, side: THREE.DoubleSide
+        });
+        const winLane = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 1.45), ghGlassMat);
+        winLane.position.set(ghX, 2.38, ghZ + 1.85); g.add(winLane);
+        const winRoad = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 1.45), ghGlassMat);
+        winRoad.rotation.y = -Math.PI / 2; winRoad.position.set(ghX - 1.85, 2.38, ghZ); g.add(winRoad);
+        const winYard = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 1.45), ghGlassMat);
+        winYard.rotation.y = Math.PI / 2; winYard.position.set(ghX + 1.85, 2.38, ghZ); g.add(winYard);
+
+        // Exterior inspection counter ledge + interior desk & warm ceiling bulb
+        const counterLedge = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.14, 0.72), steelMat);
+        counterLedge.position.set(ghX, 1.56, ghZ + 2.08); g.add(counterLedge);
+        const deskInside = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 0.9), timberMat);
+        deskInside.position.set(ghX, 1.35, ghZ + 1.1); g.add(deskInside);
+        const ghBulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 6, 6), bulbEmissive);
+        ghBulb.position.set(ghX, 3.45, ghZ); g.add(ghBulb);
+
+        // Guardhouse Pitched Overhang Roof + Security Beacon + "GUARDHOUSE" Facia Sign
+        const ghHeader = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.42, 4.1), creamMat);
+        ghHeader.position.set(ghX, 3.68, ghZ); g.add(ghHeader);
+        const ghRoof = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.36, 5.1), marketRoofMat);
+        ghRoof.position.set(ghX, 4.02, ghZ); ghRoof.castShadow = true; g.add(ghRoof);
+        const ghBeacon = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.18, 0.22, 0.34, 8),
+            new THREE.MeshStandardMaterial({ color: 0xF59E0B, emissive: 0xF59E0B, emissiveIntensity: 1.4 })
+        );
+        ghBeacon.position.set(ghX, 4.35, ghZ); g.add(ghBeacon);
+        const ghSignTex = createSignTexture('GUARDHOUSE', 'PORT SECURITY', '#1E3A8A', '#FACC15', '#FFFFFF');
+        const ghSignMat = new THREE.MeshBasicMaterial({ map: ghSignTex });
+        const ghSignL = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.68), ghSignMat);
+        ghSignL.position.set(ghX, 3.68, ghZ + 2.08); g.add(ghSignL);
+        const ghSignR = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.68), ghSignMat);
+        ghSignR.rotation.y = -Math.PI / 2; ghSignR.position.set(ghX - 2.08, 3.68, ghZ); g.add(ghSignR);
+
+        // Hinged Yellow/Dark Steel Gate Wings mounted on both Gate Pillars
+        const gateRailMat = new THREE.MeshStandardMaterial({ color: 0xFACC15, roughness: 0.42, metalness: 0.35 });
+        function buildSteelWing(dirZ) {
+            const wg = new THREE.Group();
+            for (const barY of [0.65, 1.55]) {
+                const bar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 5.6), gateRailMat);
+                bar.position.set(0, barY, dirZ * 2.8); wg.add(bar);
+            }
+            for (let bz = 0.6; bz <= 5.2; bz += 0.9) {
+                const picket = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.3, 0.10), darkTrimMat);
+                picket.position.set(0, 1.1, dirZ * bz); wg.add(picket);
+            }
+            return wg;
+        }
+        const swingIn = buildSteelWing(1);
+        swingIn.position.set(-0.75, 0, -7.0); swingIn.rotation.y = -0.85; g.add(swingIn);
+        const swingOut = buildSteelWing(-1);
+        swingOut.position.set(-0.75, 0, 7.0); swingOut.rotation.y = 0.85; g.add(swingOut);
+
+        // Dual Bidirectional Boom Barriers (Inbound & Outbound lanes)
+        function buildBoom(posZ, dirZ) {
+            const bp = new THREE.Group();
+            bp.position.set(0.35, 1.38, posZ);
+            const ped = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.45, 0.55), gateRailMat);
+            ped.position.set(0, -0.65, 0); bp.add(ped);
+            const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 6.4, 6), towerRedMat);
+            arm.rotation.x = Math.PI / 2; arm.position.set(0, 0, dirZ * 3.2); bp.add(arm);
+            const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.094, 0.094, 1.6, 6), lineWhiteMat);
+            stripe.rotation.x = Math.PI / 2; stripe.position.set(0, 0, dirZ * 4.2); bp.add(stripe);
+            g.add(bp);
+            return bp;
+        }
+        const boomIn  = buildBoom(-6.9, 1);
+        const boomOut = buildBoom(6.9, -1);
 
         scene.add(g);
+        return { boomIn, boomOut, swingIn, swingOut };
     }
 
-    addPortGate(-118, -96, 'PORT ENTRY', '#34D399');
-    addPortGate(-118, 96,  'PORT EXIT',  '#F59E0B');
+    const entryGate = addPortGate(-118, -96, 'NORTH GATE', '#34D399');
+    const exitGate  = addPortGate(-118, 96,  'SOUTH GATE', '#F59E0B');
 
-    // Perimeter Concrete Security Fence separating Port Compound from Town Road
+    // Complete Perimeter Concrete Security Fence separating Port Compound from Town Road
     const fenceMat = new THREE.MeshStandardMaterial({ color: 0x94A3B8, roughness: 0.8 });
-    const fenceMid = new THREE.Mesh(new THREE.BoxGeometry(0.6, 2.4, 168), fenceMat);
-    fenceMid.position.set(-118, DECK_Y + 1.2, 0);
+    const fenceMid = new THREE.Mesh(new THREE.BoxGeometry(0.6, 2.4, 166), fenceMat);
+    fenceMid.position.set(-118, DECK_Y + 1.2, -1.0);
     scene.add(fenceMid);
+    const fenceNorth = new THREE.Mesh(new THREE.BoxGeometry(0.6, 2.4, 21), fenceMat);
+    fenceNorth.position.set(-118, DECK_Y + 1.2, -119.5);
+    scene.add(fenceNorth);
+    const fenceSouth = new THREE.Mesh(new THREE.BoxGeometry(0.6, 2.4, 25), fenceMat);
+    fenceSouth.position.set(-118, DECK_Y + 1.2, 117.5);
+    scene.add(fenceSouth);
 
     // Town / Mercedes Public Market Roof Silhouettes across the road (X = -155 to -182)
     const townRoofColors = [0x991B1B, 0x334155, 0x1E40AF, 0x166534, 0x7C2D12, 0x475569];
@@ -2121,25 +2859,27 @@ def generate_3d_digital_twin_html() -> str:
         lampHead.position.set(2.6 * armDirX, 14.1, 0);
         mast.add(lampHead);
 
-        const pLight = new THREE.PointLight(0xFBBF24, 2.0, 82, 1.4);
-        pLight.position.set(3.2 * armDirX, 13.4, 0);
-        mast.add(pLight);
-        harborFloodLights.push(pLight);
+        if (arguments[3] === true) {
+            const pLight = new THREE.PointLight(0xFBBF24, 2.4, 135, 1.3);
+            pLight.position.set(3.2 * armDirX, 13.4, 0);
+            mast.add(pLight);
+            harborFloodLights.push(pLight);
+        }
 
         const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
-            map: warmLampGlowTex, color: 0xFDE68A, transparent: true, opacity: 0.7,
+            map: warmLampGlowTex, color: 0xFDE68A, transparent: true, opacity: 0.72,
             blending: THREE.AdditiveBlending, depthWrite: false
         }));
         sprite.position.set(2.8 * armDirX, 13.9, 0);
-        sprite.scale.set(9.0, 9.0, 1);
+        sprite.scale.set(9.2, 9.2, 1);
         mast.add(sprite);
         harborLampSprites.push(sprite);
 
         scene.add(mast);
     }
 
-    [-92, -46, 0, 46, 98].forEach(zPos => addHarborLightMast(-38.5, zPos, 1));
-    [-70, 10, 78].forEach(zPos => addHarborLightMast(-114, zPos, 1));
+    [-92, -46, 0, 46, 98].forEach(zPos => addHarborLightMast(-38.5, zPos, 1, zPos === -46 || zPos === 46));
+    [-70, 10, 78].forEach(zPos => addHarborLightMast(-114, zPos, 1, zPos === 10));
 
     // -------------------------------------------------------------
     // 8. AUTO-SPACED MEDIUM BERTHS + DEDICATED SOUTH BANCA APRON
@@ -2154,7 +2894,7 @@ def generate_3d_digital_twin_html() -> str:
         while (berthDecorGroup.children.length > 0) berthDecorGroup.remove(berthDecorGroup.children[0]);
         BERTH_SLOTS.length = 0;
 
-        const minZ = -110.0, maxZ = 76.0;
+        const minZ = -114.0, maxZ = 54.0;
         const spacing = numBerths > 1 ? (maxZ - minZ) / (numBerths - 1) : 0;
 
         for (let i = 0; i < numBerths; i++) {
@@ -2183,6 +2923,109 @@ def generate_3d_digital_twin_html() -> str:
         bPad.position.set(-37.2, DECK_Y + 0.06, bz);
         scene.add(bPad);
     }
+
+    // --- 8B. CONCRETE CEMENT DIVIDER JETTY (Bulging between Paluto & Pandawan Fish Port) ---
+    const JETTY_MIN_X = -35.5, JETTY_MAX_X = -5.5;
+    const JETTY_MIN_Z = 64.0,  JETTY_MAX_Z = 73.0;
+    const JETTY_CX = (JETTY_MIN_X + JETTY_MAX_X) * 0.5; // -20.5
+    const JETTY_CZ = (JETTY_MIN_Z + JETTY_MAX_Z) * 0.5; // 68.5
+    const JETTY_LEN = JETTY_MAX_X - JETTY_MIN_X;        // 30.0
+    const JETTY_WID = JETTY_MAX_Z - JETTY_MIN_Z;        // 9.0
+
+    const dividerJettyGroup = new THREE.Group();
+    scene.add(dividerJettyGroup);
+
+    // Main concrete pier body extending into the harbor flush at DECK_Y = 5.5
+    const jettyDeckBody = new THREE.Mesh(
+        new THREE.BoxGeometry(JETTY_LEN, DECK_Y + 2.0, JETTY_WID),
+        wharfDeckMat
+    );
+    jettyDeckBody.position.set(JETTY_CX, (DECK_Y - 2.0) * 0.5, JETTY_CZ);
+    jettyDeckBody.receiveShadow = true;
+    jettyDeckBody.castShadow = true;
+    dividerJettyGroup.add(jettyDeckBody);
+
+    // Weathered concrete waterline apron skirt around jetty base
+    const jettyWaterlineMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.92 });
+    const jettyBaseSkirt = new THREE.Mesh(
+        new THREE.BoxGeometry(JETTY_LEN + 0.25, 3.6, JETTY_WID + 0.25),
+        jettyWaterlineMat
+    );
+    jettyBaseSkirt.position.set(JETTY_CX, 0.2, JETTY_CZ);
+    dividerJettyGroup.add(jettyBaseSkirt);
+
+    // Raised concrete center divider wall / parapet separating Pandawan & Paluto sides
+    const jettyDividerMat = new THREE.MeshStandardMaterial({ color: 0x94A3B8, roughness: 0.85 });
+    const dividerWall = new THREE.Mesh(
+        new THREE.BoxGeometry(JETTY_LEN - 3.0, 0.95, 0.9),
+        jettyDividerMat
+    );
+    dividerWall.position.set(JETTY_CX - 0.8, DECK_Y + 0.475, JETTY_CZ);
+    dividerWall.castShadow = true;
+    dividerWall.receiveShadow = true;
+    dividerJettyGroup.add(dividerWall);
+
+    const dividerCoping = new THREE.Mesh(
+        new THREE.BoxGeometry(JETTY_LEN - 2.6, 0.18, 1.15),
+        creamMat
+    );
+    dividerCoping.position.set(JETTY_CX - 0.8, DECK_Y + 1.0, JETTY_CZ);
+    dividerJettyGroup.add(dividerCoping);
+
+    // Yellow safety hazard curbs wrapping North, South, and East tip edges
+    for (const jz of [JETTY_MIN_Z + 0.35, JETTY_MAX_Z - 0.35]) {
+        const jCurbSide = new THREE.Mesh(new THREE.BoxGeometry(JETTY_LEN, 0.22, 0.7), hazardLipMat);
+        jCurbSide.position.set(JETTY_CX, DECK_Y + 0.11, jz);
+        dividerJettyGroup.add(jCurbSide);
+    }
+    const jCurbTip = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.22, JETTY_WID), hazardLipMat);
+    jCurbTip.position.set(JETTY_MAX_X - 0.375, DECK_Y + 0.11, JETTY_CZ);
+    dividerJettyGroup.add(jCurbTip);
+
+    // Pilings & rubber fenders flanking both sides and the outer tip
+    for (const px of [-29.5, -21.5, -13.5, -6.2]) {
+        for (const pz of [JETTY_MIN_Z - 0.35, JETTY_MAX_Z + 0.35]) {
+            const jPiling = new THREE.Mesh(pilingGeo, fenderMat);
+            jPiling.position.set(px, 2.4, pz);
+            dividerJettyGroup.add(jPiling);
+        }
+    }
+    for (const pz of [JETTY_MIN_Z + 1.2, JETTY_CZ, JETTY_MAX_Z - 1.2]) {
+        const tipPiling = new THREE.Mesh(pilingGeo, fenderMat);
+        tipPiling.position.set(JETTY_MAX_X + 0.35, 2.4, pz);
+        dividerJettyGroup.add(tipPiling);
+    }
+
+    // Cast-iron mooring bollards along North & South sides of the jetty
+    for (const bx of [-27.0, -17.0, -8.5]) {
+        for (const bz of [JETTY_MIN_Z + 1.0, JETTY_MAX_Z - 1.0]) {
+            const jBollard = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.48, 1.15, 8), bollardMat);
+            jBollard.position.set(bx, DECK_Y + 0.55, bz);
+            dividerJettyGroup.add(jBollard);
+        }
+    }
+
+    // Outer jetty tip warning beacon & light post
+    const jPole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 7.2, 8), steelMat);
+    jPole.position.set(JETTY_MAX_X - 1.8, DECK_Y + 3.6, JETTY_CZ);
+    jPole.castShadow = true;
+    dividerJettyGroup.add(jPole);
+
+    const jLampHead = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.45, 0.45, 0.6, 10),
+        new THREE.MeshBasicMaterial({ color: 0xFDE68A })
+    );
+    jLampHead.position.set(JETTY_MAX_X - 1.8, DECK_Y + 7.4, JETTY_CZ);
+    dividerJettyGroup.add(jLampHead);
+
+    const jBeaconSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: warmLampGlowTex, color: 0xFBBF24, transparent: true, opacity: 0.72,
+        blending: THREE.AdditiveBlending, depthWrite: false
+    }));
+    jBeaconSprite.position.set(JETTY_MAX_X - 1.8, DECK_Y + 7.4, JETTY_CZ);
+    jBeaconSprite.scale.set(7.5, 7.5, 1);
+    dividerJettyGroup.add(jBeaconSprite);
+    harborLampSprites.push(jBeaconSprite);
 
     // -------------------------------------------------------------
     // 9. IALA LATERAL BUOY FAIRWAY
@@ -2248,6 +3091,27 @@ def generate_3d_digital_twin_html() -> str:
             boat.mesh.rotation.y = boat.heading;
             boat.speed = Math.max(1.5, boat.speed * 0.6);
         }
+
+        // Solid AABB collision against the Cement Divider Jetty (Z in [64, 73], X in [-35.5, -5.5])
+        const bx = boat.mesh.position.x, bz = boat.mesh.position.z;
+        const qx = Math.max(JETTY_MIN_X, Math.min(bx, JETTY_MAX_X));
+        const qz = Math.max(JETTY_MIN_Z, Math.min(bz, JETTY_MAX_Z));
+        const jdx = bx - qx, jdz = bz - qz;
+        const jDistSq = jdx * jdx + jdz * jdz;
+        if (jDistSq < R * R) {
+            if (jDistSq > 0.0001) {
+                const jDist = Math.sqrt(jDistSq);
+                const nx = jdx / jDist, nz = jdz / jDist;
+                boat.mesh.position.x = qx + nx * (R + 0.15);
+                boat.mesh.position.z = qz + nz * (R + 0.15);
+                boat.heading = Math.atan2(nx, nz);
+            } else {
+                boat.mesh.position.x = JETTY_MAX_X + R + 0.25;
+                boat.heading = Math.PI * 0.5;
+            }
+            boat.mesh.rotation.y = boat.heading;
+            boat.speed = Math.max(1.2, boat.speed * 0.55);
+        }
     }
 
     // -------------------------------------------------------------
@@ -2281,7 +3145,6 @@ def generate_3d_digital_twin_html() -> str:
     const sharedMetalMat    = new THREE.MeshStandardMaterial({ color: 0x94A3B8, metalness: 0.65, roughness: 0.35 });
     const sharedAntiFoulMat = new THREE.MeshStandardMaterial({ color: 0x991B1B, roughness: 0.55 });
     const sharedDeckMat     = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.78 });
-    const sharedWhiteMat    = new THREE.MeshStandardMaterial({ color: 0xF8FAFC, roughness: 0.38 });
     const navRedMat         = new THREE.MeshBasicMaterial({ color: 0xFF4444 });
     const navGreenMat       = new THREE.MeshBasicMaterial({ color: 0x22C55E });
     const navWhiteMat       = new THREE.MeshBasicMaterial({ color: 0xFFFBEB });
@@ -2545,17 +3408,22 @@ def generate_3d_digital_twin_html() -> str:
     const C_WATER_DEEP_N = new THREE.Color(0x041126), C_WATER_DEEP_D = new THREE.Color(0x072B52);
     const C_WATER_SHAL_N = new THREE.Color(0x083444), C_WATER_SHAL_D = new THREE.Color(0x0F7A8A);
 
+    const _atmoSunVec = new THREE.Vector3();
+    const _atmoTopCol = new THREE.Color();
+    const _atmoHorCol = new THREE.Color();
+    const _atmoSunCol = new THREE.Color();
+
     function updateAtmosphere(hour) {
         const sunAngle = ((hour - 6.0) / 12.0) * Math.PI;
         const elev = Math.sin(sunAngle);
         const azim = Math.cos(sunAngle);
 
-        const sunVec = new THREE.Vector3(azim * 0.92, Math.max(-0.25, elev * 0.88), -0.36).normalize();
+        const sunVec = _atmoSunVec.set(azim * 0.92, Math.max(-0.25, elev * 0.88), -0.36).normalize();
         skyUniforms.uSunDir.value.copy(sunVec);
         waterUniforms.uSunDir.value.copy(sunVec);
         sunLight.position.copy(sunVec).multiplyScalar(280);
 
-        const topCol = new THREE.Color(), horCol = new THREE.Color(), sunCol = new THREE.Color();
+        const topCol = _atmoTopCol, horCol = _atmoHorCol, sunCol = _atmoSunCol;
         if (hour >= 4.5 && hour < 7.5) {
             const k = (hour - 4.5) / 3.0;
             if (k < 0.5) { topCol.lerpColors(C_NIGHT_TOP, C_DAWN_TOP, k * 2); horCol.lerpColors(C_NIGHT_HOR, C_DAWN_HOR, k * 2); }
@@ -2946,7 +3814,7 @@ def generate_3d_digital_twin_html() -> str:
                 if (v.channelStep === 1) {
                     if (updateVesselKinematics(v, 110, (v.assignedBerth.z * 0.25) + (v.laneOffset * 0.3), dt) < 13.0) v.channelStep = 2;
                 } else if (v.channelStep === 2) {
-                    if (updateVesselKinematics(v, -4, v.assignedBerth.z + (v.laneOffset * 0.15), dt) < 9.0) v.channelStep = 3;
+                    if (updateVesselKinematics(v, 2.0, v.assignedBerth.z + (v.laneOffset * 0.15), dt) < 9.0) v.channelStep = 3;
                 } else if (updateVesselKinematics(v, v.assignedBerth.dockX, v.assignedBerth.z, dt) < 3.0) {
                     v.mesh.position.x = v.assignedBerth.dockX; v.mesh.position.z = v.assignedBerth.z;
                     v.heading = 0; v.mesh.rotation.y = 0; v.speed = 0; v.turnRate = 0;
@@ -2971,7 +3839,7 @@ def generate_3d_digital_twin_html() -> str:
                         const berthZ = v.assignedBerth ? v.assignedBerth.z : v.mesh.position.z;
                         if (v.assignedBerth) { v.assignedBerth.occupiedBy = null; v.assignedBerth = null; }
                         v.isDocked = false; v.heading = 0.65; v.mesh.rotation.y = v.heading;
-                        v.castOffTargetX = -4; v.castOffTargetZ = THREE.MathUtils.clamp(berthZ + 14, -95, 75);
+                        v.castOffTargetX = 4; v.castOffTargetZ = THREE.MathUtils.clamp(berthZ + 12, -95, 50);
                         v.state = 'Casting Off';
                     }
                 }
@@ -3039,7 +3907,10 @@ def generate_3d_digital_twin_html() -> str:
                 } else if (b.state === 'to_wharf') {
                     activeBancas++;
                     const landing = BANCA_LANDING_SPOTS[b.landingSlotIdx % BANCA_LANDING_SPOTS.length];
-                    if (updateVesselKinematics(b, landing.x, landing.z, dt) < 3.2) {
+                    const routeAroundJetty = (b.mesh.position.x < -1.0 && b.mesh.position.z < 76.0);
+                    const tx = routeAroundJetty ? 3.0 : landing.x;
+                    const tz = routeAroundJetty ? 82.0 : landing.z;
+                    if (updateVesselKinematics(b, tx, tz, dt) < 3.2 && !routeAroundJetty) {
                         b.mesh.position.x = landing.x; b.mesh.position.z = landing.z; b.heading = 0; b.mesh.rotation.y = 0;
                         b.speed = 0; b.isDocked = true; b.state = 'unloading_at_wharf'; b.unloadTimer = 7.5 + Math.random() * 3.5;
                     }
@@ -3048,7 +3919,7 @@ def generate_3d_digital_twin_html() -> str:
                     if (b.unloadTimer <= 0) {
                         totalCratesLanded += b.cargo; b.cargo = 0; updateBancaCrateVisuals(b);
                         b.isDocked = false; b.heading = 0.85; b.mesh.rotation.y = b.heading;
-                        b.castOffTargetX = -6; b.castOffTargetZ = b.mesh.position.z - 6; b.state = 'casting_off';
+                        b.castOffTargetX = 2.0; b.castOffTargetZ = Math.max(82.0, b.mesh.position.z - 4); b.state = 'casting_off';
                     }
                 } else if (b.state === 'casting_off') {
                     activeBancas++;
@@ -3060,7 +3931,10 @@ def generate_3d_digital_twin_html() -> str:
                 if (b.state === 'to_wharf') {
                     activeBancas++;
                     const landing = BANCA_LANDING_SPOTS[b.landingSlotIdx % BANCA_LANDING_SPOTS.length];
-                    if (updateVesselKinematics(b, landing.x, landing.z, dt) < 3.2) {
+                    const routeAroundJetty = (b.mesh.position.x < -1.0 && b.mesh.position.z < 76.0);
+                    const tx = routeAroundJetty ? 3.0 : landing.x;
+                    const tz = routeAroundJetty ? 82.0 : landing.z;
+                    if (updateVesselKinematics(b, tx, tz, dt) < 3.2 && !routeAroundJetty) {
                         b.mesh.position.x = landing.x; b.mesh.position.z = landing.z; b.heading = 0; b.mesh.rotation.y = 0;
                         b.speed = 0; b.isDocked = true; b.state = 'unloading_at_wharf'; b.unloadTimer = 9.0 + Math.random() * 4.0;
                     }
@@ -3069,7 +3943,7 @@ def generate_3d_digital_twin_html() -> str:
                     if (b.unloadTimer <= 0) {
                         totalCratesLanded += b.cargo; b.cargo = 0; updateBancaCrateVisuals(b);
                         b.isDocked = false; b.heading = 0.85; b.mesh.rotation.y = b.heading;
-                        b.castOffTargetX = -6; b.castOffTargetZ = b.mesh.position.z - 6; b.state = 'casting_off';
+                        b.castOffTargetX = 2.0; b.castOffTargetZ = Math.max(82.0, b.mesh.position.z - 4); b.state = 'casting_off';
                     }
                 } else if (b.state === 'casting_off') {
                     activeBancas++;
@@ -3125,6 +3999,1259 @@ def generate_3d_digital_twin_html() -> str:
 
     updateAtmosphere(simTime);
 
+
+    // -------------------------------------------------------------
+    // 7F. POLISHED PORT ARCHITECTURE, INTERACTIVE NPCS & SMOOTH TRAFFIC
+    //     - Zero-clipping waypoint pathing + smooth damped heading turns
+    //     - Boat-to-Market Porters with smooth tub-lifting choreography
+    //     - Market Sellers & Buyers: mutual facing, swaying hanging scale,
+    //       bag/bucket handover + transaction pulse cue, walk to Cars/Motos/
+    //       TODA Tricycles (or Palutuan to get fish grilled!)
+    //     - Live Visitor Vehicles with seated drivers riding & dismounting
+    //     - Palutuan Grill Cook + Waiter carrying grilled fish platter
+    // -------------------------------------------------------------
+    (function initLivingPortInteractive() {
+        const DECK = DECK_Y;
+        const PAV_Y = DECK + 0.65;
+
+        const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.42, metalness: 0.68 });
+        const roofRibMat   = new THREE.MeshStandardMaterial({ color: 0x163D72, roughness: 0.42, metalness: 0.42 });
+        const tileMat      = new THREE.MeshStandardMaterial({ color: 0xE2E8F0, roughness: 0.30 });
+        const wetApronMat  = new THREE.MeshStandardMaterial({ color: 0x3F4D5E, roughness: 0.34, metalness: 0.18 });
+        const sidewalkMat  = new THREE.MeshStandardMaterial({ color: 0x738294, roughness: 0.82 });
+        const palletMat    = new THREE.MeshStandardMaterial({ color: 0x855E42, roughness: 0.90 });
+        const bootMat      = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 });
+        const apronWhite   = new THREE.MeshStandardMaterial({ color: 0xF8FAFC, roughness: 0.72 });
+        const apronBlue    = new THREE.MeshStandardMaterial({ color: 0x0284C7, roughness: 0.70 });
+        const capMat       = new THREE.MeshStandardMaterial({ color: 0x1E293B, roughness: 0.80 });
+        const bagWhiteMat  = new THREE.MeshStandardMaterial({ color: 0xF1F5F9, roughness: 0.55 });
+        const bagRedMat    = new THREE.MeshStandardMaterial({ color: 0xEF4444, roughness: 0.55 });
+        const festoonBulb  = new THREE.MeshStandardMaterial({ color: 0xFFFBEB, emissive: 0xFBBF24, emissiveIntensity: 1.5 });
+        const townWinGlow  = new THREE.MeshStandardMaterial({ color: 0x1E293B, emissive: 0xFBBF24, emissiveIntensity: 0.65, roughness: 0.25 });
+        nightEmissiveMats.push(festoonBulb, townWinGlow);
+
+        const polishGroup = new THREE.Group();
+        scene.add(polishGroup);
+
+        // --- A. PANDAWAN PAVILION & HARBOR ARCHITECTURAL POLISH ---
+        const wetApron = new THREE.Mesh(new THREE.PlaneGeometry(11.0, 256), wetApronMat);
+        wetApron.rotation.x = -Math.PI / 2;
+        wetApron.position.set(-41.2, DECK + 0.03, 0);
+        wetApron.receiveShadow = true;
+        polishGroup.add(wetApron);
+
+        const pavStep = new THREE.Mesh(new THREE.BoxGeometry(25.6, 0.28, 149.6), sidewalkMat);
+        pavStep.position.set(-59, DECK + 0.14, -16);
+        pavStep.receiveShadow = true;
+        polishGroup.add(pavStep);
+
+        for (const dx of [-67.8, -49.8]) {
+            const drain = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.04, 142), darkMetalMat);
+            drain.position.set(dx, PAV_Y + 0.02, -16);
+            polishGroup.add(drain);
+        }
+
+        const plinthGeo = new THREE.BoxGeometry(1.32, 0.42, 1.32);
+        const capGeo    = new THREE.BoxGeometry(1.18, 0.26, 1.18);
+        const pipeGeo   = new THREE.CylinderGeometry(0.11, 0.11, 7.2, 6);
+        for (let cz = -70; cz <= 70; cz += 14) {
+            for (const cx of [-11.0, 11.0]) {
+                const pl = new THREE.Mesh(plinthGeo, concreteMat);
+                pl.position.set(-59 + cx, PAV_Y + 0.21, -16 + cz);
+                polishGroup.add(pl);
+                const cp = new THREE.Mesh(capGeo, creamMat);
+                cp.position.set(-59 + cx, DECK + 7.36, -16 + cz);
+                polishGroup.add(cp);
+                if (cz % 28 === 0) {
+                    const pipe = new THREE.Mesh(pipeGeo, darkMetalMat);
+                    pipe.position.set(-59 + cx + (cx > 0 ? 0.56 : -0.56), DECK + 4.1, -16 + cz);
+                    polishGroup.add(pipe);
+                }
+            }
+            const kp = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.9, 0.28), timberMat);
+            kp.position.set(-59, DECK + 9.1, -16 + cz);
+            polishGroup.add(kp);
+        }
+
+        const ridgeCap = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.42, 152.5), steelMat);
+        ridgeCap.position.set(-59, DECK + 11.30, -16);
+        polishGroup.add(ridgeCap);
+
+        const ribGeo = new THREE.BoxGeometry(14.7, 0.14, 0.26);
+        for (let rz = -86; rz <= 54; rz += 7) {
+            const ribL = new THREE.Mesh(ribGeo, roofRibMat);
+            ribL.position.set(-65.6, DECK + 9.74, rz); ribL.rotation.z = 0.24; polishGroup.add(ribL);
+            const ribR = new THREE.Mesh(ribGeo, roofRibMat);
+            ribR.position.set(-52.4, DECK + 9.74, rz); ribR.rotation.z = -0.24; polishGroup.add(ribR);
+        }
+
+        [-64, -32, 0, 32].forEach(vz => {
+            const vent = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.72, 0.88, 10), steelMat);
+            vent.position.set(-59, DECK + 11.78, vz); polishGroup.add(vent);
+        });
+
+        for (const side of [-1, 1]) {
+            const gutter = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 152.2), steelMat);
+            gutter.position.set(-59 + side * 13.85, DECK + 7.55, -16); polishGroup.add(gutter);
+        }
+
+        [
+            { z: -56, t: 'BULUNGAN AUCTION',   s: 'WHOLESALE TRADING' },
+            { z: -16, t: 'FRESH CATCH STALLS', s: 'RETAIL & WEIGHING' },
+            { z: 24,  t: 'ICE & PACKING BAY',  s: 'BANYERA DISPATCH' }
+        ].forEach(bn => {
+            const tex = createSignTexture(bn.t, bn.s, '#0F172A', '#38BDF8', '#F8FAFC');
+            const mesh = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 1.45), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+            mesh.position.set(-59, DECK + 6.75, bn.z); polishGroup.add(mesh);
+        });
+
+        // Cashier Booth Awnings, Glowing Windows & Ledges
+        [-48, -6, 36].forEach(bz => {
+            const wz = -16 + bz;
+            const ledge = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.14, 3.4), tileMat);
+            ledge.position.set(-61.2, PAV_Y + 1.54, wz); polishGroup.add(ledge);
+            const winG = new THREE.Mesh(new THREE.PlaneGeometry(2.7, 0.92), townWinGlow);
+            winG.rotation.y = Math.PI / 2; winG.position.set(-61.22, PAV_Y + 2.35, wz); polishGroup.add(winG);
+            const awn = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.10, 3.8), marketRoofMat);
+            awn.position.set(-60.85, PAV_Y + 3.05, wz); awn.rotation.z = -0.35; polishGroup.add(awn);
+        });
+
+        // Tiled Table Tops, Wooden Pallets & Fish-Washing Sinks
+        for (let iz = -62; iz <= 62; iz += 11) {
+            const wz = -16 + iz;
+            const topTile = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.08, 5.3), tileMat);
+            topTile.position.set(-55.5, PAV_Y + 0.96, wz); polishGroup.add(topTile);
+            const pallet = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 3.4), palletMat);
+            pallet.position.set(-57.8, PAV_Y + 0.07, wz - 0.6); polishGroup.add(pallet);
+            // Stacked blue fish crates on market pallets inside Pandawan Pavilion
+            const palletCrates = createFishCrateStack(2, 2, (Math.abs(iz) % 22 === 0) ? 2 : 1, 0.95);
+            palletCrates.position.set(-57.8, PAV_Y + 0.14, wz - 0.6);
+            polishGroup.add(palletCrates);
+        }
+
+        // Wheeled Fish Crate Pushcarts (Kariton) staged along Pandawan wharf-side apron
+        [-45, 18].forEach(cz => {
+            const cart = new THREE.Group();
+            cart.position.set(-46.8, DECK, cz);
+            const cDeck = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.12, 2.2), timberMat);
+            cDeck.position.y = 0.38; cart.add(cDeck);
+            const cHandle = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.08, 0.08), steelMat);
+            cHandle.position.set(0, 1.05, 1.05); cart.add(cHandle);
+            const cPile = createFishCrateStack(1, 2, 2, 0.92);
+            cPile.position.set(0, 0.44, -0.1); cart.add(cPile);
+            for (const wx of [-0.65, 0.65]) {
+                for (const wz of [-0.75, 0.75]) {
+                    const cw = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.12, 8), wheelMat);
+                    cw.rotation.z = Math.PI / 2; cw.position.set(wx, 0.20, wz); cart.add(cw);
+                }
+            }
+            polishGroup.add(cart);
+        });
+        [-82, 46].forEach(sz => {
+            const sink = new THREE.Mesh(new THREE.BoxGeometry(4.4, 1.1, 1.8), tileMat);
+            sink.position.set(-64.5, PAV_Y + 0.55, sz); polishGroup.add(sink);
+            const waterTop = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 1.2), new THREE.MeshStandardMaterial({ color: 0x0EA5E9, roughness: 0.1 }));
+            waterTop.rotation.x = -Math.PI / 2; waterTop.position.set(-64.5, PAV_Y + 1.11, sz); polishGroup.add(waterTop);
+        });
+
+        // Warm Festoon String Lights strictly mounted along the Palutuan sea-side beam (zero floating!)
+        for (let fz = 82; fz <= 110; fz += 4.0) {
+            const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 6), festoonBulb);
+            bulb.position.set(-48.5, DECK + 5.15, fz);
+            polishGroup.add(bulb);
+        }
+
+        // Crosswalks, Speed Bumps & Town Building Windows
+        [-96, 96].forEach(gz => {
+            for (let cz = -5.0; cz <= 5.0; cz += 2.0) {
+                const stripe = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.85), lineWhiteMat);
+                stripe.rotation.x = -Math.PI / 2; stripe.position.set(-114.5, DECK + 0.08, gz + cz); polishGroup.add(stripe);
+            }
+            const bump = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.18, 13.0), lineYellowMat);
+            bump.position.set(-111.0, DECK + 0.09, gz); polishGroup.add(bump);
+        });
+
+        [
+            { x: -147.8, z: -92, d: 34 }, { x: -148.8, z: -42, d: 28 },
+            { x: -151.8, z: 2,   d: 26 }, { x: -148.8, z: 46,  d: 26 }, { x: -150.8, z: 92, d: 32 }
+        ].forEach(tb => {
+            for (let wz = -tb.d / 2 + 4; wz <= tb.d / 2 - 4; wz += 6.5) {
+                const win = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.0), townWinGlow);
+                win.rotation.y = Math.PI / 2; win.position.set(tb.x, DECK + 4.4, tb.z + wz); polishGroup.add(win);
+            }
+        });
+
+        // Add Parked Detailed Motorcycles along Parking Lot
+        [
+            { x: -106, z: -38, rot: Math.PI / 2,  col: 0xDC2626, box: true  },
+            { x: -106, z: -34, rot: Math.PI / 2,  col: 0x0284C7, box: false },
+            { x: -106, z: -12, rot: Math.PI / 2,  col: 0x111827, box: true  },
+            { x: -106, z: 32,  rot: Math.PI / 2,  col: 0x10B981, box: true  },
+            { x: -106, z: 36,  rot: Math.PI / 2,  col: 0xF59E0B, box: false },
+            { x: -83,  z: 62,  rot: -Math.PI / 2, col: 0x2563EB, box: true  }
+        ].forEach(m => {
+            registerStaticBox(m.x, m.z, 1.0, 2.1, m.rot);
+            const moto = buildDetailedMotorcycle(m.col, m.box);
+            moto.position.set(m.x, DECK, m.z); moto.rotation.y = m.rot; scene.add(moto);
+        });
+
+        // Register Pandawan Booths, Display Tables, Guardhouses & Gate Pillars as Static Colliders
+        [-64, -22, 20].forEach(bz => registerStaticBox(-63.5, bz, 4.4, 5.2, 0));
+        for (let iz = -62; iz <= 62; iz += 11) registerStaticBox(-55.2, -16 + iz, 2.1, 5.1, 0);
+        registerStaticBox(-69.4, 94, 3.0, 18.0, 0);
+        [-96, 96].forEach(gz => {
+            registerStaticBox(-118, gz - 7.8, 1.7, 1.7, 0);
+            registerStaticBox(-118, gz + 7.8, 1.7, 1.7, 0);
+            registerStaticBox(-117.8, gz - 10.8, 4.2, 4.2, 0);
+        });
+
+        // --- B. ARTICULATED HUMAN FACTORY WITH SMOOTH ANIMATION & INTERACTION PROPS ---
+        const limbLegGeo = new THREE.CylinderGeometry(0.11, 0.10, 0.78, 6);
+        const limbArmGeo = new THREE.CylinderGeometry(0.085, 0.075, 0.68, 6);
+        const bodyGeo    = new THREE.CylinderGeometry(0.27, 0.30, 0.82, 8);
+        const headSphere = new THREE.SphereGeometry(0.22, 8, 8);
+
+        function createArticulatedHuman(opts) {
+            const root = new THREE.Group();
+            const shirtMat = new THREE.MeshStandardMaterial({ color: opts.shirt || 0x38BDF8, roughness: 0.72 });
+            const pantMat  = new THREE.MeshStandardMaterial({ color: opts.pants || 0x1E293B, roughness: 0.85 });
+
+            const legL = new THREE.Group(); legL.position.set(-0.14, 0.82, 0);
+            const legLM = new THREE.Mesh(limbLegGeo, pantMat); legLM.position.y = -0.39; legL.add(legLM);
+            const bootL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.28), bootMat); bootL.position.set(0, -0.75, 0.05); legL.add(bootL);
+            root.add(legL);
+
+            const legR = new THREE.Group(); legR.position.set(0.14, 0.82, 0);
+            const legRM = new THREE.Mesh(limbLegGeo, pantMat); legRM.position.y = -0.39; legR.add(legRM);
+            const bootR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.28), bootMat); bootR.position.set(0, -0.75, 0.05); legR.add(bootR);
+            root.add(legR);
+
+            const upper = new THREE.Group(); upper.position.set(0, 0.82, 0); root.add(upper);
+            const torso = new THREE.Mesh(bodyGeo, shirtMat); torso.position.y = 0.42; torso.castShadow = true; upper.add(torso);
+
+            if (opts.apron) {
+                const apron = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.72, 0.12), opts.apron === 'blue' ? apronBlue : apronWhite);
+                apron.position.set(0, 0.28, 0.24); upper.add(apron);
+            }
+
+            const head = new THREE.Group(); head.position.y = 1.04; upper.add(head);
+            const headM = new THREE.Mesh(headSphere, skinMat); headM.castShadow = true; head.add(headM);
+            if (opts.cap) {
+                const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.24, 0.14, 8), capMat); cap.position.y = 0.14; head.add(cap);
+                const brim = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.04, 0.24), capMat); brim.position.set(0, 0.09, 0.18); head.add(brim);
+            }
+
+            const armL = new THREE.Group(); armL.position.set(-0.34, 0.76, 0);
+            const armLM = new THREE.Mesh(limbArmGeo, shirtMat); armLM.position.y = -0.30; armL.add(armLM); upper.add(armL);
+
+            const armR = new THREE.Group(); armR.position.set(0.34, 0.76, 0);
+            const armRM = new THREE.Mesh(limbArmGeo, shirtMat); armRM.position.y = -0.30; armR.add(armRM); upper.add(armR);
+
+            // Carried Banyera Fish Tub (Porters)
+            const banyeraCarry = new THREE.Group();
+            banyeraCarry.position.set(0, 0.46, 0.54);
+            const tub = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.34, 0.34, 10), opts.tubColor === 'blue' ? basinBlue : coolerOrange);
+            banyeraCarry.add(tub);
+            const fishFill = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.08, 10), fishSilver);
+            fishFill.position.y = 0.15; banyeraCarry.add(fishFill);
+            banyeraCarry.visible = false; upper.add(banyeraCarry);
+
+            // Carried Shopping Bag or Fish Bucket (Buyers)
+            const bagCarry = new THREE.Group();
+            bagCarry.position.set(0.36, 0.08, 0.16);
+            const bagMesh = (opts.bagType === 'bucket')
+                ? new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.34, 8), basinBlue)
+                : new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.38, 0.20), opts.bagColor === 'red' ? bagRedMat : bagWhiteMat);
+            bagCarry.add(bagMesh); bagCarry.visible = false; upper.add(bagCarry);
+
+            // Carried Grilled Fish Platter Tray (Palutuan Server)
+            const trayCarry = new THREE.Group();
+            trayCarry.position.set(0, 0.42, 0.48);
+            const trayBoard = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.06, 0.52), woodTableMat);
+            trayCarry.add(trayBoard);
+            const trayFish = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.10, 0.24), new THREE.MeshStandardMaterial({ color: 0x9A3412, roughness: 0.6 }));
+            trayFish.position.y = 0.07; trayCarry.add(trayFish);
+            trayCarry.visible = false; upper.add(trayCarry);
+
+            return {
+                root, upper, head, legL, legR, armL, armR,
+                banyeraCarry, bagCarry, trayCarry,
+                walkPhase: Math.random() * 6.28, curSpeed: 0, liftRatio: 0
+            };
+        }
+
+        // Smooth shortest-arc angular lerp (frame-rate independent!)
+        function smoothTurn(current, target, rate, dt) {
+            let diff = target - current;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            const alpha = 1.0 - Math.exp(-rate * dt);
+            return current + diff * alpha;
+        }
+
+        function animateHuman(h, dt, mode, carryingTub, carryingBag, carryingTray) {
+            const damp = 1.0 - Math.exp(-12.0 * dt);
+            let tLegL = 0, tLegR = 0, tArmL = 0, tArmR = 0, tPitch = 0, tHeadX = 0, tBobY = 0;
+
+            if (mode === 'walk') {
+                h.walkPhase += dt * (4.0 + h.curSpeed * 1.9);
+                const s = Math.sin(h.walkPhase);
+                const stride = Math.min(0.68, h.curSpeed * 0.20);
+                tLegL = s * stride;
+                tLegR = -s * stride;
+                if (carryingTub || carryingTray) {
+                    tArmL = -1.12; tArmR = -1.12;
+                } else {
+                    tArmL = -s * stride * 0.82;
+                    tArmR = carryingBag ? -0.28 : s * stride * 0.82;
+                }
+                tBobY = Math.abs(Math.cos(h.walkPhase)) * 0.055;
+                tPitch = carryingTub ? -0.06 : 0.04;
+            } else if (mode === 'stoop_lift') {
+                h.walkPhase += dt * 3.5;
+                tPitch = 0.56;
+                tArmL = -0.78; tArmR = -0.78;
+                tHeadX = -0.22;
+            } else if (mode === 'weigh_sell') {
+                h.walkPhase += dt * 4.2;
+                tArmR = -1.35 + Math.sin(h.walkPhase) * 0.25; // Reaching toward hanging scale
+                tArmL = -0.45 + Math.cos(h.walkPhase * 0.8) * 0.16;
+                tHeadX = Math.sin(h.walkPhase * 0.7) * 0.12;
+            } else if (mode === 'handover') {
+                h.walkPhase += dt * 5.0;
+                tArmL = -0.95; tArmR = -0.95;
+                tPitch = 0.14;
+            } else if (mode === 'inspect') {
+                h.walkPhase += dt * 3.2;
+                tPitch = 0.12;
+                tHeadX = 0.18 + Math.sin(h.walkPhase) * 0.10;
+                tArmR = -0.42 + Math.sin(h.walkPhase) * 0.14;
+            } else if (mode === 'cook') {
+                h.walkPhase += dt * 5.6;
+                tArmR = -0.88 + Math.sin(h.walkPhase) * 0.34;
+                tArmL = -0.58 + Math.cos(h.walkPhase * 0.7) * 0.18;
+                tPitch = 0.10;
+            } else if (mode === 'seated_ride') {
+                tLegL = -1.15; tLegR = -1.15;
+                tArmL = -1.05; tArmR = -1.05;
+                tPitch = 0.12;
+            } else if (mode === 'seated_dine') {
+                h.walkPhase += dt * 2.4;
+                tLegL = -1.35; tLegR = -1.35;
+                tArmR = -0.65 + Math.sin(h.walkPhase) * 0.22;
+                tArmL = -0.45;
+            } else if (mode === 'guard_watch') {
+                h.walkPhase += dt * 1.4;
+                tArmR = -0.45;
+                tArmL = -0.10;
+                h.head.rotation.y += (Math.sin(h.walkPhase) * 0.45 - h.head.rotation.y) * damp;
+            } else if (mode === 'guard_wave') {
+                h.walkPhase += dt * 5.2;
+                tArmR = -2.25 + Math.sin(h.walkPhase) * 0.35;
+                tArmL = -0.25;
+                h.head.rotation.y += (0.0 - h.head.rotation.y) * damp;
+            }
+
+            if (mode !== 'guard_watch') h.head.rotation.y += (0.0 - h.head.rotation.y) * damp;
+            h.legL.rotation.x += (tLegL - h.legL.rotation.x) * damp;
+            h.legR.rotation.x += (tLegR - h.legR.rotation.x) * damp;
+            h.armL.rotation.x += (tArmL - h.armL.rotation.x) * damp;
+            h.armR.rotation.x += (tArmR - h.armR.rotation.x) * damp;
+            h.upper.rotation.x += (tPitch - h.upper.rotation.x) * damp;
+            h.head.rotation.x += (tHeadX - h.head.rotation.x) * damp;
+            h.upper.position.y += ((0.82 + tBobY) - h.upper.position.y) * damp;
+
+            h.banyeraCarry.visible = !!carryingTub;
+            h.bagCarry.visible = !!carryingBag;
+            h.trayCarry.visible = !!carryingTray;
+        }
+
+        // Smooth waypoint-guided walker with Moving-Vehicle Yielding & Zero Instant Snaps
+        let _activeLiveVehiclesRef = [];
+        function isVehicleCrossingAhead(hx, hz) {
+            for (let i = 0; i < _activeLiveVehiclesRef.length; i++) {
+                const lv = _activeLiveVehiclesRef[i];
+                if (lv.state !== 'entering' && lv.state !== 'exiting') continue;
+                if (lv.curSpeed < 0.6) continue;
+                const vx = lv.mesh.position.x, vz = lv.mesh.position.z;
+                const dx = hx - vx, dz = hz - vz;
+                const dist = Math.hypot(dx, dz);
+                const stopRad = (lv.halfLen || 2.5) + 2.8;
+                if (dist < stopRad) {
+                    const fwdX = Math.sin(lv.mesh.rotation.y), fwdZ = Math.cos(lv.mesh.rotation.y);
+                    // Yield if standing right in front of or closely alongside an oncoming vehicle
+                    if ((dx * fwdX + dz * fwdZ) / Math.max(0.1, dist) > -0.15) return true;
+                }
+            }
+            return false;
+        }
+
+        function walkAlongWaypoints(actor, waypoints, maxSpeed, dt) {
+            if (actor.wpIdx >= waypoints.length) {
+                actor.human.curSpeed = 0;
+                return true;
+            }
+            if (isVehicleCrossingAhead(actor.human.root.position.x, actor.human.root.position.z)) {
+                actor.human.curSpeed += (0 - actor.human.curSpeed) * (1.0 - Math.exp(-12.0 * dt));
+                return false;
+            }
+            const pt = waypoints[actor.wpIdx];
+            const dx = pt.x - actor.human.root.position.x;
+            const dz = pt.z - actor.human.root.position.z;
+            const dist = Math.hypot(dx, dz);
+
+            if (dist < 0.45) {
+                actor.wpIdx++;
+                return actor.wpIdx >= waypoints.length;
+            }
+
+            const targetSpeed = (actor.wpIdx === waypoints.length - 1 && dist < 1.8)
+                ? Math.max(1.0, maxSpeed * (dist / 1.8))
+                : maxSpeed;
+            actor.human.curSpeed += (targetSpeed - actor.human.curSpeed) * (1.0 - Math.exp(-8.0 * dt));
+
+            const step = Math.min(dist, actor.human.curSpeed * dt);
+            actor.human.root.position.x += (dx / dist) * step;
+            actor.human.root.position.z += (dz / dist) * step;
+
+            const desiredYaw = Math.atan2(dx, dz);
+            actor.human.root.rotation.y = smoothTurn(actor.human.root.rotation.y, desiredYaw, 9.5, dt);
+            return false;
+        }
+
+        function resolveHumanCollisions(allHumans) {
+            const hRad = 0.36;
+            // 1. Push humans cleanly out of Static Obstacles & Active Vehicles
+            for (let i = 0; i < allHumans.length; i++) {
+                const h = allHumans[i];
+                let hx = h.root.position.x, hz = h.root.position.z;
+                for (let oi = 0; oi < STATIC_LAND_OBSTACLES.length; oi++) {
+                    const ob = STATIC_LAND_OBSTACLES[oi];
+                    const ex = ob.hx + hRad, ez = ob.hz + hRad;
+                    const dx = hx - ob.x, dz = hz - ob.z;
+                    if (Math.abs(dx) < ex && Math.abs(dz) < ez) {
+                        const px = ex - Math.abs(dx), pz = ez - Math.abs(dz);
+                        if (px < pz) hx += (dx >= 0 ? px : -px);
+                        else         hz += (dz >= 0 ? pz : -pz);
+                    }
+                }
+                for (let vi = 0; vi < _activeLiveVehiclesRef.length; vi++) {
+                    const lv = _activeLiveVehiclesRef[vi];
+                    if (lv.state === 'waiting_entry') continue;
+                    const vx = lv.mesh.position.x, vz = lv.mesh.position.z;
+                    const vr = (lv.radius || 1.4) + 0.55;
+                    const dx = hx - vx, dz = hz - vz;
+                    const dSq = dx * dx + dz * dz;
+                    if (dSq < vr * vr && dSq > 0.0001) {
+                        const d = Math.sqrt(dSq);
+                        const push = vr - d;
+                        hx += (dx / d) * push;
+                        hz += (dz / d) * push;
+                    }
+                }
+                // Keep safely behind wharf edge
+                hx = Math.min(-36.2, Math.max(-133.0, hx));
+                h.root.position.x = hx;
+                h.root.position.z = hz;
+            }
+            // 2. Pairwise Personal Space Separation between NPCs (Porters, Buyers, Drivers)
+            const minSep = 0.88;
+            for (let i = 0; i < allHumans.length; i++) {
+                for (let j = i + 1; j < allHumans.length; j++) {
+                    const a = allHumans[i].root.position, b = allHumans[j].root.position;
+                    const dx = a.x - b.x, dz = a.z - b.z;
+                    const dSq = dx * dx + dz * dz;
+                    if (dSq < minSep * minSep && dSq > 0.0001) {
+                        const d = Math.sqrt(dSq);
+                        const push = (minSep - d) * 0.35;
+                        const nx = (dx / d) * push, nz = (dz / d) * push;
+                        a.x += nx; a.z += nz;
+                        b.x -= nx; b.z -= nz;
+                    }
+                }
+            }
+        }
+
+        function computeSurfaceY(x, z) {
+            if (x < -46.8 && x > -71.2 && z > -90 && z < 58) return PAV_Y;
+            if (x < -47.0 && x > -73.0 && z > 79 && z < 113) return DECK + 0.5;
+            return DECK;
+        }
+
+        // Subtle emerald/gold transaction pulse ring pool (visual feedback when buyer & seller complete a sale!)
+        const txPulsePool = [];
+        const txRingGeo = new THREE.RingGeometry(0.28, 0.52, 16);
+        txRingGeo.rotateX(-Math.PI / 2);
+        for (let i = 0; i < 8; i++) {
+            const m = new THREE.Mesh(txRingGeo, new THREE.MeshBasicMaterial({
+                color: 0x34D399, transparent: true, opacity: 0.0, side: THREE.DoubleSide, depthWrite: false
+            }));
+            m.visible = false;
+            scene.add(m);
+            txPulsePool.push({ mesh: m, age: 0, active: false });
+        }
+        let txPulseIdx = 0;
+        function spawnTransactionPulse(x, y, z) {
+            const p = txPulsePool[txPulseIdx];
+            txPulseIdx = (txPulseIdx + 1) % txPulsePool.length;
+            p.active = true; p.age = 0;
+            p.mesh.position.set(x, y, z);
+            p.mesh.scale.setScalar(0.6);
+            p.mesh.material.opacity = 0.85;
+            p.mesh.visible = true;
+        }
+        function updateTransactionPulses(dt) {
+            for (let i = 0; i < txPulsePool.length; i++) {
+                const p = txPulsePool[i];
+                if (!p.active) continue;
+                p.age += dt;
+                if (p.age >= 1.1) { p.active = false; p.mesh.visible = false; }
+                else {
+                    const k = p.age / 1.1;
+                    p.mesh.position.y += dt * 0.9;
+                    p.mesh.scale.setScalar(0.6 + k * 1.4);
+                    p.mesh.material.opacity = (1.0 - k) * 0.85;
+                }
+            }
+        }
+
+        // --- C. MARKET VENDORS (SELLERS), PALUTUAN COOK, SERVER & DINERS ---
+        const marketStalls = [];
+        const vendors = [];
+        const vendorColors = [0x0EA5E9, 0xF59E0B, 0x10B981, 0xEF4444, 0x8B5CF6, 0xEC4899];
+
+        for (let iz = -56; iz <= 54; iz += 11) {
+            const worldZ = -16 + iz;
+            const vh = createArticulatedHuman({
+                shirt: vendorColors[Math.abs(iz) % vendorColors.length],
+                pants: 0x334155,
+                apron: (iz % 2 === 0) ? 'white' : 'blue'
+            });
+            vh.root.position.set(-53.6, PAV_Y, worldZ);
+            vh.root.rotation.y = -Math.PI / 2;
+            scene.add(vh.root);
+
+            // Link closest hanging weighing scale for live swaying animation
+            let nearScale = null;
+            if (window._hangingScales) {
+                let bestD = 999;
+                for (const sc of window._hangingScales) {
+                    const d = Math.abs(sc.worldZ - worldZ);
+                    if (d < bestD) { bestD = d; nearScale = sc; }
+                }
+            }
+
+            const stall = {
+                z: worldZ,
+                buyerX: -58.6,
+                buyerZ: worldZ,
+                vendor: vh,
+                scale: nearScale,
+                phase: 'idle', // 'idle' | 'weighing' | 'handover'
+                activeBuyer: null
+            };
+            marketStalls.push(stall);
+            vendors.push({ human: vh, stall: stall });
+        }
+
+        // Palutuan Animated Grill Cook + Active Platter Server + Seated Diners
+        const grillCook = createArticulatedHuman({ shirt: 0xF8FAFC, pants: 0x1E293B, apron: 'white', cap: true });
+        grillCook.root.position.set(-52.5, DECK + 0.5, 105.6);
+        grillCook.root.rotation.y = 0;
+        scene.add(grillCook.root);
+
+        const palutuanServer = {
+            human: createArticulatedHuman({ shirt: 0xF97316, pants: 0x1E293B, apron: 'white' }),
+            wpIdx: 0,
+            waypoints: [],
+            state: 'to_grill',
+            timer: 1.5,
+            tableIdx: 0
+        };
+        palutuanServer.human.root.position.set(-66.5, DECK + 0.5, 94);
+        scene.add(palutuanServer.human.root);
+        const palutuanTables = [
+            { x: -58.8, z: 87 }, { x: -56.4, z: 96 }, { x: -58.8, z: 105 }, { x: -56.4, z: 87 }
+        ];
+
+        // Seated Waterfront Diners at Paluto & Ihawan
+        const seatedDiners = [];
+        [
+            { x: -59.6, z: 87,  rot: -Math.PI / 2, col: 0x38BDF8 },
+            { x: -52.4, z: 96,  rot:  Math.PI / 2, col: 0xF59E0B },
+            { x: -59.6, z: 105, rot: -Math.PI / 2, col: 0x10B981 },
+            { x: -63.3, z: 96,  rot:  Math.PI / 2, col: 0xA78BFA }
+        ].forEach(d => {
+            const dh = createArticulatedHuman({ shirt: d.col, pants: 0x1E293B });
+            dh.root.position.set(d.x, DECK + 0.35, d.z);
+            dh.root.rotation.y = d.rot;
+            scene.add(dh.root);
+            seatedDiners.push(dh);
+        });
+
+        // --- D. BOAT-TO-MARKET PORTERS (KARGADORS WITH OBSTACLE-FREE APRON LANES) ---
+        const porters = [];
+        const porterDropPoints = [
+            { x: -49.2, z: -60, viaX: -43.2 }, { x: -49.2, z: -38, viaX: -43.2 },
+            { x: -49.2, z: -16, viaX: -43.2 }, { x: -49.2, z: 6,   viaX: -43.2 },
+            { x: -49.2, z: 28,  viaX: -43.2 }, { x: -77.5, z: -32, viaX: -43.2, toTruck: true },
+            { x: -77.5, z: -10, viaX: -43.2, toTruck: true }, { x: -77.5, z: 12, viaX: -43.2, toTruck: true }
+        ];
+
+        function pickDockedBoatZ(fallbackZ) {
+            const docked = [];
+            for (let i = 0; i < vessels.length; i++) if (vessels[i].mesh.visible && vessels[i].isDocked) docked.push(vessels[i].mesh.position.z);
+            for (let i = 0; i < bancas.length; i++) if (bancas[i].mesh.visible && bancas[i].isDocked) docked.push(bancas[i].mesh.position.z);
+            return docked.length > 0 ? docked[Math.floor(Math.random() * docked.length)] : fallbackZ;
+        }
+
+        function buildPorterToBoatPath(curX, curZ, boatZ) {
+            const pts = [];
+            if (curX < -46) pts.push({ x: -43.5, z: curZ });
+            pts.push({ x: -43.0, z: boatZ });
+            pts.push({ x: -36.8, z: boatZ });
+            return pts;
+        }
+
+        function buildPorterToDropPath(curZ, dropPt) {
+            const pts = [{ x: -43.2, z: curZ }];
+            if (dropPt.toTruck) {
+                // Route cleanly around South or North end of Pandawan pavilion to reach truck bay!
+                const endZ = (curZ < -16) ? -91 : 60;
+                pts.push({ x: -43.2, z: endZ });
+                pts.push({ x: -75.8, z: endZ });
+                pts.push({ x: dropPt.x, z: dropPt.z });
+            } else {
+                pts.push({ x: -43.2, z: dropPt.z });
+                pts.push({ x: dropPt.x, z: dropPt.z });
+            }
+            return pts;
+        }
+
+        for (let i = 0; i < 12; i++) {
+            const h = createArticulatedHuman({
+                shirt: [0xF97316, 0x0284C7, 0xEAB308, 0x16A34A, 0xDC2626][i % 5],
+                pants: 0x1E293B, cap: true, tubColor: (i % 2 === 0) ? 'orange' : 'blue'
+            });
+            const startZ = -68 + i * 14;
+            h.root.position.set(-43.0, DECK, startZ);
+            scene.add(h.root);
+            const dropPt = porterDropPoints[i % porterDropPoints.length];
+            const isCarry = (i % 2 === 1);
+            porters.push({
+                human: h,
+                state: isCarry ? 'carrying_to_market' : 'to_boat',
+                waypoints: isCarry ? buildPorterToDropPath(startZ, dropPt) : buildPorterToBoatPath(-43.0, startZ, startZ),
+                wpIdx: 0,
+                dropPt: dropPt,
+                timer: 0,
+                speed: 3.3 + (i % 3) * 0.42
+            });
+        }
+
+        // --- E. INTERACTIVE MARKET BUYERS (PARKING -> AISLE -> WEIGH/BUY -> VEHICLE OR PALUTUAN) ---
+        const parkedAnchors = [
+            { x: -101.8, z: -65, kind: 'car' },   { x: -101.8, z: -48, kind: 'car' },
+            { x: -101.8, z: -36, kind: 'moto' },  { x: -101.8, z: -22, kind: 'car' },
+            { x: -101.8, z: -12, kind: 'moto' },  { x: -101.8, z: 4,   kind: 'car' },
+            { x: -101.8, z: 21,  kind: 'car' },   { x: -101.8, z: 34,  kind: 'moto' },
+            { x: -101.8, z: 46,  kind: 'car' },   { x: -101.8, z: 63,  kind: 'car' },
+            { x: -101.8, z: 72,  kind: 'trike' }, { x: -85.8,  z: 74,  kind: 'trike' }
+        ];
+
+        // Obstacle-free path between parking lot (X ~ -101) and Pandawan market aisle (X ~ -58.6)
+        // Crosses through clean gaps between booths (Z = -84, -44, 0, +42, +62)
+        const AISLE_GATES_Z = [-82, -44, 0, 42, 60];
+        function nearestGateZ(z) {
+            let best = AISLE_GATES_Z[0], bd = 999;
+            for (const g of AISLE_GATES_Z) { const d = Math.abs(g - z); if (d < bd) { bd = d; best = g; } }
+            return best;
+        }
+        function buildParkingToStallPath(fromX, fromZ, stall) {
+            const gz = nearestGateZ((fromZ + stall.buyerZ) * 0.5);
+            return [
+                { x: -90.5, z: fromZ },
+                { x: -90.5, z: gz },
+                { x: -73.0, z: gz },
+                { x: -58.8, z: gz },
+                { x: stall.buyerX, z: stall.buyerZ }
+            ];
+        }
+        function buildStallToParkingPath(stall, toX, toZ) {
+            const gz = nearestGateZ((stall.buyerZ + toZ) * 0.5);
+            return [
+                { x: -58.8, z: gz },
+                { x: -73.0, z: gz },
+                { x: -90.5, z: gz },
+                { x: -90.5, z: toZ },
+                { x: toX,   z: toZ }
+            ];
+        }
+        function buildStallToPalutuanPath(stall) {
+            return [
+                { x: -58.8, z: 62 },
+                { x: -66.5, z: 78 },
+                { x: -66.8, z: 94 }
+            ];
+        }
+
+        const buyers = [];
+        for (let i = 0; i < 12; i++) {
+            const anc = parkedAnchors[i % parkedAnchors.length];
+            const st = marketStalls[i % marketStalls.length];
+            const h = createArticulatedHuman({
+                shirt: [0xE2E8F0, 0x38BDF8, 0xF43F5E, 0x34D399, 0xFBBF24, 0xA78BFA][i % 6],
+                pants: 0x334155,
+                bagColor: (i % 2 === 0) ? 'white' : 'red',
+                bagType: (i % 3 === 0) ? 'bucket' : 'bag'
+            });
+            h.root.position.set(anc.x + 2, DECK, anc.z);
+            scene.add(h.root);
+
+            buyers.push({
+                human: h,
+                homeX: anc.x,
+                homeZ: anc.z,
+                stall: st,
+                state: 'to_market',
+                waypoints: buildParkingToStallPath(anc.x + 2, anc.z, st),
+                wpIdx: 0,
+                timer: 0,
+                speed: 2.75 + (i % 3) * 0.35,
+                visitPalutuan: (i % 4 === 0)
+            });
+        }
+
+        // --- F. LIVE VISITOR VEHICLES (CAR, PHILIPPINE TODA TRICYCLE, MOTORCYCLE) ---
+        // Includes visibly seated rider/driver while driving through Entry & Exit gates!
+        function buildLiveSedan(hex) {
+            const g = new THREE.Group();
+            const bMat = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.32, metalness: 0.38 });
+            const base = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.9, 4.8), bMat);
+            base.position.y = 0.78; base.castShadow = true; g.add(base);
+            const cab = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.8, 2.5), bMat);
+            cab.position.set(0, 1.55, -0.2); cab.castShadow = true; g.add(cab);
+            const glass = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.56, 2.15), glassCarMat);
+            glass.position.set(0, 1.58, -0.2); g.add(glass);
+            for (const hx of [-0.75, 0.75]) {
+                const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.1), headLightEmMat); hl.position.set(hx, 0.82, 2.41); g.add(hl);
+                const tl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.1), tailLightEmMat); tl.position.set(hx, 0.82, -2.41); g.add(tl);
+            }
+            const wGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.3, 8); wGeo.rotateZ(Math.PI / 2);
+            for (const wx of [-1.15, 1.15]) for (const wz of [-1.45, 1.45]) {
+                const w = new THREE.Mesh(wGeo, wheelMat); w.position.set(wx, 0.38, wz); g.add(w);
+            }
+            return g;
+        }
+
+        // Uniformed Port Security Guards stationed at North & South Guardhouses
+        const portGuards = [
+            // North Gate Guardhouse (Z = -96): 1 inside counter booth + 1 active gate lane guard
+            { human: createArticulatedHuman({ shirt: 0x1E3A8A, pants: 0x0F172A, cap: true }), gate: 'north', role: 'booth', x: -117.8, y: DECK + 0.30, z: -106.8, baseYaw: 0.1 },
+            { human: createArticulatedHuman({ shirt: 0x1D4ED8, pants: 0x0F172A, cap: true }), gate: 'north', role: 'lane',  x: -115.6, y: DECK,        z: -104.2, baseYaw: -0.4 },
+            // South Gate Guardhouse (Z = +96): 1 inside counter booth + 1 active gate lane guard
+            { human: createArticulatedHuman({ shirt: 0x1E3A8A, pants: 0x0F172A, cap: true }), gate: 'south', role: 'booth', x: -117.8, y: DECK + 0.30, z: 85.2,   baseYaw: 0.1 },
+            { human: createArticulatedHuman({ shirt: 0x1D4ED8, pants: 0x0F172A, cap: true }), gate: 'south', role: 'lane',  x: -115.6, y: DECK,        z: 87.8,   baseYaw: -0.4 }
+        ];
+        portGuards.forEach(pg => {
+            pg.human.root.position.set(pg.x, pg.y, pg.z);
+            pg.human.root.rotation.y = pg.baseYaw;
+            scene.add(pg.human.root);
+        });
+
+        const liveVehicles = [
+            { kind: 'trike',   mesh: buildPhilippineTricycle(0x2E8B3C, '281', 0x991B1B), parkX: -105.2, parkZ: -56.5, stallIdx: 4, delay: 0.5,  dir: 'N_TO_S', halfLen: 1.6, radius: 1.15, seatOffset: { x: 0.58, y: 0.42, z: -0.35 } },
+            { kind: 'hauler',  mesh: buildFishHaulerTruck(0xF8FAFC, 0x2563EB, true),     parkX: -85.8,  parkZ: -71.0, stallIdx: 2, delay: 3.0,  dir: 'S_TO_N', halfLen: 5.4, radius: 1.75, seatOffset: null, alternatesCrates: true },
+            { kind: 'car',     mesh: buildLiveSedan(0x38BDF8),                           parkX: -105.2, parkZ: -75.0, stallIdx: 1, delay: 7.5,  dir: 'N_TO_S', halfLen: 2.4, radius: 1.30, seatOffset: null },
+            { kind: 'truck',   mesh: buildCargoFishTruck(0x0EA5E9, true),                parkX: -83.5,  parkZ: -21.0, stallIdx: 5, delay: 12.0, dir: 'N_TO_S', halfLen: 4.3, radius: 1.70, seatOffset: null, alternatesCrates: true },
+            { kind: 'jeepney', mesh: buildPhilippineJeepney('BASUD - MERCEDES', 'CAM. NORTE PUJ'), parkX: -85.5, parkZ: 47.5, stallIdx: 8, delay: 16.5, dir: 'S_TO_N', halfLen: 4.0, radius: 1.45, seatOffset: null, alternatesCrates: false },
+            { kind: 'moto',    mesh: buildDetailedMotorcycle(0xEF4444, true),            parkX: -105.2, parkZ: 12.5,  stallIdx: 7, delay: 21.0, dir: 'N_TO_S', halfLen: 1.2, radius: 0.80, seatOffset: { x: 0.0, y: 0.42, z: -0.35 } },
+            { kind: 'trike',   mesh: buildPhilippineTricycle(0xEAB308, '042', 0x0284C7), parkX: -105.2, parkZ: 54.5,  stallIdx: 9, delay: 25.5, dir: 'S_TO_N', halfLen: 1.6, radius: 1.15, seatOffset: { x: 0.58, y: 0.42, z: -0.35 } }
+        ];
+        _activeLiveVehiclesRef = liveVehicles;
+
+        liveVehicles.forEach((lv, idx) => {
+            const fromSouth = (lv.dir === 'S_TO_N');
+            const laneX = fromSouth ? -91.2 : -98.8; // Separated 2-way parking aisles!
+            lv.laneX = laneX;
+            lv.doorX = (lv.parkX < -95) ? (lv.parkX + 2.6) : (lv.parkX - 2.6);
+            lv.startPos = fromSouth ? { x: -128, z: 124, yaw: Math.PI } : { x: -128, z: -124, yaw: 0 };
+            lv.mesh.position.set(lv.startPos.x, DECK, lv.startPos.z);
+            lv.mesh.rotation.y = lv.startPos.yaw;
+            scene.add(lv.mesh);
+
+            // Walking driver actor
+            lv.driver = createArticulatedHuman({
+                shirt: [0x10B981, 0xF59E0B, 0xF8FAFC, 0x0EA5E9, 0xEF4444, 0xFBBF24, 0x38BDF8][idx % 7],
+                pants: 0x0F172A,
+                cap: (lv.kind !== 'car'),
+                bagColor: (idx % 2 === 0) ? 'white' : 'red',
+                bagType: (lv.kind === 'moto' || lv.kind === 'truck' || lv.kind === 'hauler') ? 'bucket' : 'bag'
+            });
+            lv.driver.root.visible = false;
+            scene.add(lv.driver.root);
+
+            // Visible seated rider mounted on Motorcycle & TODA Tricycle while driving!
+            if (lv.seatOffset) {
+                lv.rider = createArticulatedHuman({
+                    shirt: [0x10B981, 0xF59E0B, 0xF8FAFC, 0x0EA5E9, 0xEF4444, 0xFBBF24, 0x38BDF8][idx % 7],
+                    pants: 0x0F172A, cap: true
+                });
+                lv.rider.root.position.set(lv.seatOffset.x, lv.seatOffset.y, lv.seatOffset.z);
+                lv.mesh.add(lv.rider.root);
+            }
+
+            lv.state = 'waiting_entry';
+            lv.timer = lv.delay;
+            lv.tripCount = 0;
+            lv.wpIdx = 0;
+            lv.driverWpIdx = 0;
+            lv.driverWaypoints = [];
+            lv.curSpeed = 0;
+            lv.stuckTimer = 0;
+            lv.stall = marketStalls[lv.stallIdx % marketStalls.length];
+
+            // Smart off-lane paths: separated 2-way aisles + parallel curb bays for Hauler & Basud Jeepney!
+            if (lv.kind === 'hauler') {
+                lv.entryPath = [ { x: -128, z: 100 }, { x: -112, z: 100 }, { x: laneX, z: 83 }, { x: laneX, z: -60 }, { x: lv.parkX, z: -63 }, { x: lv.parkX, z: lv.parkZ } ];
+                lv.exitPath  = [ { x: lv.parkX, z: -80 }, { x: laneX, z: -84 }, { x: -112, z: -100 }, { x: -128, z: -100 }, { x: -128, z: -124 } ];
+            } else if (lv.kind === 'jeepney') {
+                lv.entryPath = [ { x: -128, z: 100 }, { x: -112, z: 100 }, { x: laneX, z: 83 }, { x: lv.parkX, z: 62 }, { x: lv.parkX, z: lv.parkZ } ];
+                lv.exitPath  = [ { x: lv.parkX, z: 41 }, { x: laneX, z: 36 }, { x: laneX, z: -83 }, { x: -112, z: -100 }, { x: -128, z: -100 }, { x: -128, z: -124 } ];
+            } else {
+                lv.entryPath = fromSouth
+                    ? [ { x: -128, z: 100 }, { x: -112, z: 100 }, { x: laneX, z: 83 }, { x: laneX, z: lv.parkZ }, { x: lv.parkX, z: lv.parkZ } ]
+                    : [ { x: -128, z: -92 }, { x: -112, z: -92 }, { x: laneX, z: -80 }, { x: laneX, z: lv.parkZ }, { x: lv.parkX, z: lv.parkZ } ];
+                lv.exitPath = fromSouth
+                    ? [ { x: laneX, z: lv.parkZ }, { x: laneX, z: -83 }, { x: -112, z: -100 }, { x: -128, z: -100 }, { x: -128, z: -124 } ]
+                    : [ { x: laneX, z: lv.parkZ }, { x: laneX, z: 82 },  { x: -112, z: 92 },   { x: -128, z: 92 },   { x: -128, z: 124 } ];
+            }
+        });
+
+        function driveVehicleSmooth(lv, path, maxSpeed, dt) {
+            const pt = path[lv.wpIdx];
+            const dx = pt.x - lv.mesh.position.x;
+            const dz = pt.z - lv.mesh.position.z;
+            const dist = Math.hypot(dx, dz);
+            const reachTol = (lv.wpIdx === path.length - 1) ? 1.15 : 1.45;
+            if (dist < reachTol) {
+                lv.wpIdx++;
+                lv.stuckTimer = 0;
+                return lv.wpIdx >= path.length;
+            }
+
+            const isFinalPullIn = (lv.wpIdx === path.length - 1);
+            let targetSpd = (isFinalPullIn && dist < 7.5)
+                ? Math.max(2.4, maxSpeed * (dist / 7.5))
+                : maxSpeed;
+
+            const baseFwdX = dx / Math.max(0.01, dist), baseFwdZ = dz / Math.max(0.01, dist);
+            const perpX = baseFwdZ, perpZ = -baseFwdX;
+            let swerveBias = 0;
+
+            // Smart Layer 1 & 2: Forward Headway Sensor + Active Lateral Swerve Around Vehicles Ahead
+            for (let j = 0; j < liveVehicles.length; j++) {
+                const other = liveVehicles[j];
+                if (other === lv || other.state === 'waiting_entry') continue;
+                const ox = other.mesh.position.x - lv.mesh.position.x;
+                const oz = other.mesh.position.z - lv.mesh.position.z;
+                const oDist = Math.hypot(ox, oz);
+                const otherParked = (other.state !== 'entering' && other.state !== 'exiting');
+                const safeFollow = (lv.halfLen || 2.5) + (other.halfLen || 2.5) + (otherParked ? 1.2 : 2.6);
+
+                if (oDist < safeFollow && oDist > 0.05) {
+                    const fwdDot = (ox * baseFwdX + oz * baseFwdZ) / oDist;
+                    const latOff = ox * perpX + oz * perpZ;
+                    const corridorW = (lv.radius || 1.4) + (other.radius || 1.4) + 0.65;
+
+                    if (fwdDot > 0.35 && Math.abs(latOff) < corridorW) {
+                        // Obstacle directly in driving corridor: steer laterally around it + throttle down smoothly!
+                        const avoidDir = (latOff >= 0) ? -1 : 1;
+                        swerveBias += avoidDir * 1.15 * (1.0 - oDist / safeFollow);
+                        if (oDist < (lv.radius || 1.4) + (other.radius || 1.4) + 1.2) {
+                            targetSpd = otherParked ? maxSpeed * 0.45 : 0.0;
+                        } else {
+                            targetSpd = Math.min(targetSpd, maxSpeed * 0.45);
+                        }
+                    }
+                }
+                const minSep = (lv.radius || 1.4) + (other.radius || 1.4) + 0.25;
+                if (oDist < minSep && oDist > 0.01) {
+                    const push = (minSep - oDist) * 0.22;
+                    lv.mesh.position.x -= (ox / oDist) * push;
+                    lv.mesh.position.z -= (oz / oDist) * push;
+                }
+            }
+
+            // Smart Layer 3: Static Parked Vehicle Avoidance (relaxed during final pull-in/pull-out inside bay)
+            const inBayZone = (lv.state === 'entering' && isFinalPullIn && dist < 4.8) ||
+                              (lv.state === 'exiting' && lv.wpIdx === 0 && dist < 4.8);
+            if (!inBayZone) {
+                for (let si = 0; si < STATIC_LAND_OBSTACLES.length; si++) {
+                    const ob = STATIC_LAND_OBSTACLES[si];
+                    const vr = (lv.radius || 1.3) + 0.12;
+                    const rx = lv.mesh.position.x - ob.x, rz = lv.mesh.position.z - ob.z;
+                    const ex = ob.hx + vr, ez = ob.hz + vr;
+                    if (Math.abs(rx) < ex && Math.abs(rz) < ez) {
+                        const px = ex - Math.abs(rx), pz = ez - Math.abs(rz);
+                        if (px < pz) lv.mesh.position.x += (rx >= 0 ? px : -px) * 0.40;
+                        else         lv.mesh.position.z += (rz >= 0 ? pz : -pz) * 0.40;
+                    }
+                }
+            }
+
+            // Smart Layer 4: Anti-Deadlock Stuck Recovery (never permanently freezes in parking lot!)
+            if (targetSpd < 0.8 || lv.curSpeed < 0.6) lv.stuckTimer = (lv.stuckTimer || 0) + dt;
+            else lv.stuckTimer = Math.max(0, (lv.stuckTimer || 0) - dt * 2.0);
+
+            if (lv.stuckTimer > 1.5) {
+                targetSpd = Math.max(targetSpd, maxSpeed * 0.65);
+                // Swerve smoothly toward central aisle X = -95.0 to bypass deadlock!
+                swerveBias += (lv.mesh.position.x > -95.0 ? -1 : 1) * 0.9;
+                if (isFinalPullIn && dist < 3.2) {
+                    lv.wpIdx++;
+                    lv.stuckTimer = 0;
+                    return lv.wpIdx >= path.length;
+                }
+            }
+
+            const steerX = baseFwdX + perpX * swerveBias;
+            const steerZ = baseFwdZ + perpZ * swerveBias;
+            const sLen = Math.hypot(steerX, steerZ) || 1.0;
+            const dirX = steerX / sLen, dirZ = steerZ / sLen;
+
+            lv.curSpeed += (targetSpd - lv.curSpeed) * (1.0 - Math.exp(-5.2 * dt));
+            const step = Math.min(dist, lv.curSpeed * dt);
+            lv.mesh.position.x += dirX * step;
+            lv.mesh.position.z += dirZ * step;
+            if (lv.curSpeed > 0.25) {
+                lv.mesh.rotation.y = smoothTurn(lv.mesh.rotation.y, Math.atan2(dirX, dirZ), 6.5, dt);
+            }
+            return false;
+        }
+
+        // --- G. PER-FRAME INTERACTIVE LIVING PORT LOOP ---
+        window.updateLivingPort = function(dt, simSpeed) {
+            const stepDt = dt * Math.min(2.2, Math.max(0.0, simSpeed));
+            if (stepDt <= 0) return;
+
+            updateTransactionPulses(stepDt);
+
+            // 1. Update Porters carrying fish tubs from docked boats -> market/trucks
+            for (let i = 0; i < porters.length; i++) {
+                const p = porters[i];
+                const surfY = computeSurfaceY(p.human.root.position.x, p.human.root.position.z);
+                p.human.root.position.y += (surfY - p.human.root.position.y) * (1.0 - Math.exp(-12 * stepDt));
+
+                if (p.state === 'to_boat') {
+                    const done = walkAlongWaypoints(p, p.waypoints, p.speed, stepDt);
+                    animateHuman(p.human, stepDt, 'walk', false, false, false);
+                    if (done) { p.state = 'loading_from_boat'; p.timer = 1.6 + Math.random() * 1.1; }
+                } else if (p.state === 'loading_from_boat') {
+                    p.timer -= stepDt;
+                    p.human.root.rotation.y = smoothTurn(p.human.root.rotation.y, Math.PI / 2, 8.0, stepDt);
+                    const lifted = p.timer < 0.65;
+                    animateHuman(p.human, stepDt, lifted ? 'handover' : 'stoop_lift', lifted, false, false);
+                    if (p.timer <= 0) {
+                        p.dropPt = porterDropPoints[Math.floor(Math.random() * porterDropPoints.length)];
+                        p.waypoints = buildPorterToDropPath(p.human.root.position.z, p.dropPt);
+                        p.wpIdx = 0;
+                        p.state = 'carrying_to_market';
+                    }
+                } else if (p.state === 'carrying_to_market') {
+                    const done = walkAlongWaypoints(p, p.waypoints, p.speed * 0.86, stepDt);
+                    animateHuman(p.human, stepDt, 'walk', true, false, false);
+                    if (done) { p.state = 'dropping_off'; p.timer = 1.15; }
+                } else if (p.state === 'dropping_off') {
+                    p.timer -= stepDt;
+                    animateHuman(p.human, stepDt, 'stoop_lift', p.timer > 0.45, false, false);
+                    if (p.timer <= 0) {
+                        const boatZ = THREE.MathUtils.clamp(pickDockedBoatZ(-40 + Math.random() * 110), -104, 118);
+                        p.waypoints = buildPorterToBoatPath(p.human.root.position.x, p.human.root.position.z, boatZ);
+                        p.wpIdx = 0;
+                        p.state = 'to_boat';
+                    }
+                }
+            }
+
+            // 2. Update Market Buyers (Inspect -> Weigh/Buy Handover -> Vehicle Loading OR Palutuan Grill!)
+            for (let i = 0; i < buyers.length; i++) {
+                const b = buyers[i];
+                const surfY = computeSurfaceY(b.human.root.position.x, b.human.root.position.z);
+                b.human.root.position.y += (surfY - b.human.root.position.y) * (1.0 - Math.exp(-12 * stepDt));
+
+                if (b.state === 'to_market') {
+                    const done = walkAlongWaypoints(b, b.waypoints, b.speed, stepDt);
+                    animateHuman(b.human, stepDt, 'walk', false, false, false);
+                    if (done) {
+                        b.stall.phase = 'weighing';
+                        b.stall.activeBuyer = b;
+                        b.state = 'inspecting';
+                        b.timer = 2.4 + Math.random() * 1.6;
+                    }
+                } else if (b.state === 'inspecting') {
+                    b.timer -= stepDt;
+                    b.human.root.rotation.y = smoothTurn(b.human.root.rotation.y, Math.PI / 2, 8.0, stepDt);
+                    animateHuman(b.human, stepDt, 'inspect', false, false, false);
+                    if (b.stall.scale) b.stall.scale.sway = Math.min(1.0, b.stall.scale.sway + stepDt * 1.4);
+                    if (b.timer <= 0) {
+                        b.stall.phase = 'handover';
+                        b.state = 'handover';
+                        b.timer = 1.3;
+                        spawnTransactionPulse(-56.0, PAV_Y + 2.2, b.stall.z);
+                    }
+                } else if (b.state === 'handover') {
+                    b.timer -= stepDt;
+                    animateHuman(b.human, stepDt, 'handover', false, b.timer < 0.7, false);
+                    if (b.timer <= 0) {
+                        if (b.stall.activeBuyer === b) { b.stall.phase = 'idle'; b.stall.activeBuyer = null; }
+                        if (b.visitPalutuan && Math.random() < 0.45) {
+                            b.waypoints = buildStallToPalutuanPath(b.stall);
+                            b.wpIdx = 0;
+                            b.state = 'to_palutuan';
+                        } else {
+                            b.waypoints = buildStallToParkingPath(b.stall, b.homeX, b.homeZ);
+                            b.wpIdx = 0;
+                            b.state = 'to_vehicle';
+                        }
+                    }
+                } else if (b.state === 'to_palutuan') {
+                    const done = walkAlongWaypoints(b, b.waypoints, b.speed * 0.92, stepDt);
+                    animateHuman(b.human, stepDt, 'walk', false, true, false);
+                    if (done) {
+                        b.state = 'at_palutuan';
+                        b.timer = 3.2;
+                    }
+                } else if (b.state === 'at_palutuan') {
+                    b.timer -= stepDt;
+                    b.human.root.rotation.y = smoothTurn(b.human.root.rotation.y, -Math.PI / 2, 8.0, stepDt);
+                    animateHuman(b.human, stepDt, 'handover', false, b.timer > 1.8, false);
+                    if (b.timer <= 0) {
+                        b.waypoints = [{ x: -76.0, z: 86 }, { x: -90.5, z: b.homeZ }, { x: b.homeX, z: b.homeZ }];
+                        b.wpIdx = 0;
+                        b.state = 'to_vehicle';
+                    }
+                } else if (b.state === 'to_vehicle') {
+                    const done = walkAlongWaypoints(b, b.waypoints, b.speed * 0.92, stepDt);
+                    animateHuman(b.human, stepDt, 'walk', false, true, false);
+                    if (done) {
+                        b.state = 'loading_vehicle';
+                        b.timer = 2.2 + Math.random() * 1.8;
+                    }
+                } else if (b.state === 'loading_vehicle') {
+                    b.timer -= stepDt;
+                    b.human.root.rotation.y = smoothTurn(b.human.root.rotation.y, -Math.PI / 2, 8.0, stepDt);
+                    animateHuman(b.human, stepDt, 'stoop_lift', false, b.timer > 1.0, false);
+                    if (b.timer <= 0) {
+                        b.stall = marketStalls[Math.floor(Math.random() * marketStalls.length)];
+                        b.waypoints = buildParkingToStallPath(b.homeX, b.homeZ, b.stall);
+                        b.wpIdx = 0;
+                        b.state = 'to_market';
+                    }
+                }
+            }
+
+            // 3. Update Market Vendors + Swaying Hanging Scales + Palutuan Cook, Server & Diners
+            for (let i = 0; i < vendors.length; i++) {
+                const v = vendors[i];
+                const mode = (v.stall.phase === 'weighing') ? 'weigh_sell'
+                    : (v.stall.phase === 'handover') ? 'handover'
+                    : (i % 3 === 0 ? 'inspect' : 'idle');
+                animateHuman(v.human, stepDt, mode, false, false, false);
+            }
+
+            if (window._hangingScales) {
+                for (let i = 0; i < window._hangingScales.length; i++) {
+                    const sc = window._hangingScales[i];
+                    sc.sway = Math.max(0, sc.sway - stepDt * 0.35);
+                    const tNow = performance.now() * 0.004 + i;
+                    sc.pivot.rotation.z = Math.sin(tNow) * (0.025 + sc.sway * 0.16);
+                    sc.pivot.rotation.x = Math.cos(tNow * 0.8) * (0.015 + sc.sway * 0.08);
+                }
+            }
+
+            animateHuman(grillCook, stepDt, 'cook', false, false, false);
+            for (let i = 0; i < seatedDiners.length; i++) animateHuman(seatedDiners[i], stepDt, 'seated_dine', false, false, false);
+
+            // Palutuan Server carrying grilled fish platters from ihawan grill -> waterfront dining tables
+            if (palutuanServer.state === 'to_grill') {
+                if (palutuanServer.waypoints.length === 0) {
+                    palutuanServer.waypoints = [{ x: -56.0, z: 102.0 }, { x: -53.8, z: 105.0 }];
+                    palutuanServer.wpIdx = 0;
+                }
+                const done = walkAlongWaypoints(palutuanServer, palutuanServer.waypoints, 2.6, stepDt);
+                animateHuman(palutuanServer.human, stepDt, 'walk', false, false, false);
+                if (done) { palutuanServer.state = 'pickup_grill'; palutuanServer.timer = 1.8; }
+            } else if (palutuanServer.state === 'pickup_grill') {
+                palutuanServer.timer -= stepDt;
+                palutuanServer.human.root.rotation.y = smoothTurn(palutuanServer.human.root.rotation.y, 0.3, 8.0, stepDt);
+                animateHuman(palutuanServer.human, stepDt, 'handover', false, false, palutuanServer.timer < 0.8);
+                if (palutuanServer.timer <= 0) {
+                    const tbl = palutuanTables[palutuanServer.tableIdx % palutuanTables.length];
+                    palutuanServer.tableIdx++;
+                    palutuanServer.waypoints = [{ x: -56.2, z: 101.0 }, { x: tbl.x, z: tbl.z }];
+                    palutuanServer.wpIdx = 0;
+                    palutuanServer.state = 'serving_table';
+                }
+            } else if (palutuanServer.state === 'serving_table') {
+                const done = walkAlongWaypoints(palutuanServer, palutuanServer.waypoints, 2.4, stepDt);
+                animateHuman(palutuanServer.human, stepDt, 'walk', false, false, true);
+                if (done) { palutuanServer.state = 'drop_platter'; palutuanServer.timer = 1.8; }
+            } else if (palutuanServer.state === 'drop_platter') {
+                palutuanServer.timer -= stepDt;
+                animateHuman(palutuanServer.human, stepDt, 'handover', false, false, palutuanServer.timer > 0.9);
+                if (palutuanServer.timer <= 0) {
+                    palutuanServer.waypoints = [{ x: -66.5, z: 94.0 }];
+                    palutuanServer.wpIdx = 0;
+                    palutuanServer.state = 'to_counter';
+                }
+            } else if (palutuanServer.state === 'to_counter') {
+                const done = walkAlongWaypoints(palutuanServer, palutuanServer.waypoints, 2.7, stepDt);
+                animateHuman(palutuanServer.human, stepDt, 'walk', false, false, false);
+                if (done) { palutuanServer.waypoints = []; palutuanServer.state = 'to_grill'; }
+            }
+
+            // 4. Update Live Visitor Vehicles (Sedan, TODA Tricycle, Motorcycle) + Boom Barriers
+            let entryGateOpen = false, exitGateOpen = false;
+            for (let i = 0; i < liveVehicles.length; i++) {
+                const lv = liveVehicles[i];
+                if (lv.rider && lv.rider.root.visible) animateHuman(lv.rider, stepDt, 'seated_ride', false, false, false);
+
+                if (lv.mesh.position.x > -130 && lv.mesh.position.x < -104) {
+                    if (Math.abs(lv.mesh.position.z + 96) < 15) entryGateOpen = true;
+                    if (Math.abs(lv.mesh.position.z - 96) < 15) exitGateOpen = true;
+                }
+
+                if (lv.state === 'waiting_entry') {
+                    lv.timer -= stepDt;
+                    if (lv.timer <= 0) {
+                        // Hold spawn slightly if another vehicle is still clearing the gate road entrance
+                        const spawnBlocked = liveVehicles.some(o => o !== lv && o.state !== 'waiting_entry' &&
+                            Math.hypot(o.mesh.position.x - lv.startPos.x, o.mesh.position.z - lv.startPos.z) < 14.0);
+                        if (!spawnBlocked) {
+                            lv.tripCount++;
+                            // Hauler & trucks sometimes arrive packed full of fish crates, sometimes empty to load!
+                            if (lv.alternatesCrates && lv.mesh.userData.crateLoad) {
+                                lv.mesh.userData.crateLoad.visible = (lv.tripCount % 2 === 1);
+                            }
+                            lv.mesh.position.set(lv.startPos.x, DECK, lv.startPos.z);
+                            lv.mesh.rotation.y = lv.startPos.yaw;
+                            lv.wpIdx = 0; lv.curSpeed = 4.0;
+                            if (lv.rider) lv.rider.root.visible = true;
+                            lv.state = 'entering';
+                        }
+                    }
+                } else if (lv.state === 'entering') {
+                    const maxSpd = (lv.kind === 'hauler') ? 9.5 : 11.2;
+                    if (driveVehicleSmooth(lv, lv.entryPath, maxSpd, stepDt)) {
+                        if (lv.rider) lv.rider.root.visible = false;
+                        // Orient parked vehicle neatly toward market/stalls!
+                        const parkYaw = (lv.parkX < -95) ? Math.PI / 2 : -Math.PI / 2;
+                        if (lv.kind !== 'hauler' && lv.kind !== 'jeepney') lv.mesh.rotation.y = parkYaw;
+                        lv.driver.root.position.set(lv.doorX, DECK, lv.parkZ);
+                        lv.driver.root.visible = true;
+                        lv.driverWaypoints = buildParkingToStallPath(lv.doorX, lv.parkZ, lv.stall);
+                        lv.driverWpIdx = 0;
+                        lv.state = 'driver_to_market';
+                    }
+                } else if (lv.state === 'driver_to_market') {
+                    const proxy = { human: lv.driver, wpIdx: lv.driverWpIdx };
+                    const done = walkAlongWaypoints(proxy, lv.driverWaypoints, 3.1, stepDt);
+                    lv.driverWpIdx = proxy.wpIdx;
+                    const sy = computeSurfaceY(lv.driver.root.position.x, lv.driver.root.position.z);
+                    lv.driver.root.position.y += (sy - lv.driver.root.position.y) * (1.0 - Math.exp(-12 * stepDt));
+                    animateHuman(lv.driver, stepDt, 'walk', false, false, false);
+                    if (done) {
+                        lv.stall.phase = 'weighing';
+                        lv.state = 'driver_buying';
+                        lv.timer = 3.6;
+                    }
+                } else if (lv.state === 'driver_buying') {
+                    lv.timer -= stepDt;
+                    lv.driver.root.rotation.y = smoothTurn(lv.driver.root.rotation.y, Math.PI / 2, 8.0, stepDt);
+                    if (lv.stall.scale && lv.timer > 1.2) lv.stall.scale.sway = Math.min(1.0, lv.stall.scale.sway + stepDt * 1.4);
+                    if (lv.timer <= 1.2 && lv.stall.phase === 'weighing') {
+                        lv.stall.phase = 'handover';
+                        spawnTransactionPulse(-56.0, PAV_Y + 2.2, lv.stall.z);
+                    }
+                    animateHuman(lv.driver, stepDt, lv.timer > 1.2 ? 'inspect' : 'handover', false, lv.timer < 0.7, false);
+                    if (lv.timer <= 0) {
+                        lv.stall.phase = 'idle';
+                        lv.driverWaypoints = buildStallToParkingPath(lv.stall, lv.doorX, lv.parkZ);
+                        lv.driverWpIdx = 0;
+                        lv.state = 'driver_to_vehicle';
+                    }
+                } else if (lv.state === 'driver_to_vehicle') {
+                    const proxy = { human: lv.driver, wpIdx: lv.driverWpIdx };
+                    const done = walkAlongWaypoints(proxy, lv.driverWaypoints, 2.9, stepDt);
+                    lv.driverWpIdx = proxy.wpIdx;
+                    const sy = computeSurfaceY(lv.driver.root.position.x, lv.driver.root.position.z);
+                    lv.driver.root.position.y += (sy - lv.driver.root.position.y) * (1.0 - Math.exp(-12 * stepDt));
+                    animateHuman(lv.driver, stepDt, 'walk', false, true, false);
+                    if (done) {
+                        lv.state = 'driver_loading';
+                        lv.timer = 1.6;
+                    }
+                } else if (lv.state === 'driver_loading') {
+                    lv.timer -= stepDt;
+                    lv.driver.root.rotation.y = smoothTurn(lv.driver.root.rotation.y, -Math.PI / 2, 8.0, stepDt);
+                    animateHuman(lv.driver, stepDt, 'stoop_lift', false, lv.timer > 0.7, false);
+                    if (lv.timer <= 0) {
+                        lv.driver.root.visible = false;
+                        if (lv.rider) lv.rider.root.visible = true;
+                        // After loading/unloading at market bay: empty trucks depart full of crates; full haulers depart empty!
+                        if (lv.alternatesCrates && lv.mesh.userData.crateLoad) {
+                            lv.mesh.userData.crateLoad.visible = (lv.tripCount % 2 === 0);
+                        }
+                        lv.wpIdx = 0; lv.curSpeed = 2.0;
+                        lv.state = 'exiting';
+                    }
+                } else if (lv.state === 'exiting') {
+                    const maxExitSpd = (lv.kind === 'hauler') ? 9.8 : 11.8;
+                    if (driveVehicleSmooth(lv, lv.exitPath, maxExitSpd, stepDt)) {
+                        lv.state = 'waiting_entry';
+                        lv.timer = 4.5 + Math.random() * 5.0;
+                    }
+                }
+            }
+
+            // Animate bidirectional Entry & Exit Gate boom arms and steel gate wings
+            const gateLerp = 1.0 - Math.exp(-5.0 * stepDt);
+            entryGate.boomIn.rotation.x  = THREE.MathUtils.lerp(entryGate.boomIn.rotation.x,  entryGateOpen ? -1.28 : 0.0, gateLerp);
+            entryGate.boomOut.rotation.x = THREE.MathUtils.lerp(entryGate.boomOut.rotation.x, entryGateOpen ?  1.28 : 0.0, gateLerp);
+            entryGate.swingIn.rotation.y  = THREE.MathUtils.lerp(entryGate.swingIn.rotation.y,  entryGateOpen ? -1.52 : -0.22, gateLerp);
+            entryGate.swingOut.rotation.y = THREE.MathUtils.lerp(entryGate.swingOut.rotation.y, entryGateOpen ?  1.52 :  0.22, gateLerp);
+
+            exitGate.boomIn.rotation.x   = THREE.MathUtils.lerp(exitGate.boomIn.rotation.x,   exitGateOpen  ? -1.28 : 0.0, gateLerp);
+            exitGate.boomOut.rotation.x  = THREE.MathUtils.lerp(exitGate.boomOut.rotation.x,  exitGateOpen  ?  1.28 : 0.0, gateLerp);
+            exitGate.swingIn.rotation.y  = THREE.MathUtils.lerp(exitGate.swingIn.rotation.y,  exitGateOpen  ? -1.52 : -0.22, gateLerp);
+            exitGate.swingOut.rotation.y = THREE.MathUtils.lerp(exitGate.swingOut.rotation.y, exitGateOpen  ?  1.52 :  0.22, gateLerp);
+
+            // Animate Guardhouse Security Guards (waving traffic through when gate opens, scanning watch when idle)
+            for (let gi = 0; gi < portGuards.length; gi++) {
+                const pg = portGuards[gi];
+                const isActiveGate = (pg.gate === 'north') ? entryGateOpen : exitGateOpen;
+                if (pg.role === 'lane' && isActiveGate) {
+                    pg.human.root.rotation.y = smoothTurn(pg.human.root.rotation.y, -0.85, 6.0, stepDt);
+                    animateHuman(pg.human, stepDt, 'guard_wave', false, false, false);
+                } else {
+                    pg.human.root.rotation.y = smoothTurn(pg.human.root.rotation.y, pg.baseYaw, 4.0, stepDt);
+                    animateHuman(pg.human, stepDt, 'guard_watch', false, false, false);
+                }
+            }
+
+            // 5. Enforce NPC-to-NPC Personal Space & Static/Vehicle Obstacle Collisions
+            const walkingHumans = [];
+            for (let i = 0; i < porters.length; i++) walkingHumans.push(porters[i].human);
+            for (let i = 0; i < buyers.length; i++) walkingHumans.push(buyers[i].human);
+            walkingHumans.push(palutuanServer.human);
+            for (let i = 0; i < liveVehicles.length; i++) {
+                if (liveVehicles[i].driver && liveVehicles[i].driver.root.visible) walkingHumans.push(liveVehicles[i].driver);
+            }
+            resolveHumanCollisions(walkingHumans);
+        };
+    })();
+
     // -------------------------------------------------------------
     // 16. RENDER LOOP
     // -------------------------------------------------------------
@@ -3139,6 +5266,7 @@ def generate_3d_digital_twin_html() -> str:
         if (isPlaying) updateSimulation(dt * (timeScale * 0.14), dt, waveTime);
         updateWorldWakeParticles(dt);
         updateGrillSmoke(dt);
+        if (window.updateLivingPort) window.updateLivingPort(dt, isPlaying ? timeScale : 0);
 
         if (camAnim) {
             camAnim.t = Math.min(1.0, camAnim.t + dt * 1.45);

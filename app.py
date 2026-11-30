@@ -24,17 +24,44 @@ except ImportError:
 
 # Suppress Windows asyncio WinError 10054 ConnectionResetError on browser disconnects
 if sys.platform == "win32":
+    import socket
+    if not getattr(socket.socket, "_shutdown_patched_10054", False):
+        _orig_socket_shutdown = socket.socket.shutdown
+        def _safe_socket_shutdown(self, how):
+            try:
+                return _orig_socket_shutdown(self, how)
+            except OSError:
+                pass
+        socket.socket.shutdown = _safe_socket_shutdown
+        socket.socket._shutdown_patched_10054 = True
+
     try:
         from asyncio.proactor_events import _ProactorBasePipeTransport
-        _orig_call_connection_lost = _ProactorBasePipeTransport._call_connection_lost
+        if not getattr(_ProactorBasePipeTransport, "_call_conn_lost_patched_10054", False):
+            _orig_call_connection_lost = _ProactorBasePipeTransport._call_connection_lost
+            def _silenced_call_connection_lost(self, exc):
+                try:
+                    _orig_call_connection_lost(self, exc)
+                except (ConnectionResetError, OSError):
+                    pass
+            _ProactorBasePipeTransport._call_connection_lost = _silenced_call_connection_lost
+            _ProactorBasePipeTransport._call_conn_lost_patched_10054 = True
+    except Exception:
+        pass
 
-        def _silenced_call_connection_lost(self, exc):
-            try:
-                _orig_call_connection_lost(self, exc)
-            except (ConnectionResetError, OSError):
-                pass
-
-        _ProactorBasePipeTransport._call_connection_lost = _silenced_call_connection_lost
+    try:
+        import asyncio
+        from asyncio.base_events import BaseEventLoop
+        if not getattr(BaseEventLoop, "_exc_handler_patched_10054", False):
+            _orig_default_exc_handler = BaseEventLoop.default_exception_handler
+            def _silent_default_exc_handler(self, context):
+                exc = context.get("exception")
+                if isinstance(exc, (ConnectionResetError, OSError)):
+                    if getattr(exc, "winerror", None) == 10054 or "10054" in str(exc):
+                        return
+                _orig_default_exc_handler(self, context)
+            BaseEventLoop.default_exception_handler = _silent_default_exc_handler
+            BaseEventLoop._exc_handler_patched_10054 = True
     except Exception:
         pass
 
