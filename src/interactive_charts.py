@@ -376,3 +376,141 @@ def plot_interactive_lattice(pairs: List[Tuple[float, float]]) -> go.Figure:
     fig.update_xaxes(title_text="Uniform Variate U_i", range=[0, 1])
     fig.update_yaxes(title_text="Uniform Variate U_{i+1}", range=[0, 1], scaleanchor="x", scaleratio=1)
     return _apply_dark_layout(fig, height=350, title="2D Spectral Lattice Structure (PRNG Test)")
+
+
+def plot_interactive_diurnal_profile(hourly_profile: List[Dict[str, Any]],
+                                     trajectory: List[Dict[str, Any]]) -> go.Figure:
+    """Interactive dual-layer chart: Hourly empirical arrival rate vs. Semi-diurnal tidal depth & Queue Q(t)."""
+    hours = [h["hour_of_day"] for h in hourly_profile]
+    lambdas = [h["empirical_lambda_per_hr"] for h in hourly_profile]
+
+    # Average trajectory by hour of day for clean 24h overlay
+    q_by_hour = {h: [] for h in range(24)}
+    tide_by_hour = {h: [] for h in range(24)}
+    for pt in trajectory:
+        hb = int(pt["hour_of_day"]) % 24
+        q_by_hour[hb].append(pt["queue_len"])
+        tide_by_hour[hb].append(pt["tide_depth_m"])
+
+    avg_q = [sum(q_by_hour[h]) / len(q_by_hour[h]) if q_by_hour[h] else 0.0 for h in range(24)]
+    avg_tide = [sum(tide_by_hour[h]) / len(tide_by_hour[h]) if tide_by_hour[h] else 1.35 for h in range(24)]
+
+    fig = go.Figure()
+    fig.add_trace(go.Bar(
+        x=hours,
+        y=lambdas,
+        name="Empirical Arrival Rate λ̂_h (craft/hr)",
+        marker=dict(color="rgba(56, 189, 248, 0.55)", line=dict(color=ACCENT_CYAN, width=1)),
+        hovertemplate="Hour %{x:02d}:00<br>Arrival Rate: %{y:.2f} craft/hr<extra></extra>",
+    ))
+    fig.add_trace(go.Scatter(
+        x=hours,
+        y=avg_q,
+        mode="lines+markers",
+        name="Mean Anchorage Queue Q(t)",
+        line=dict(color=ACCENT_ROSE, width=2.5),
+        marker=dict(size=5),
+        hovertemplate="Hour %{x:02d}:00<br>Avg Queue: %{y:.2f} craft<extra></extra>",
+    ))
+    fig.add_trace(go.Scatter(
+        x=hours,
+        y=avg_tide,
+        mode="lines",
+        name="Tidal Water Depth H(t) [m]",
+        yaxis="y2",
+        line=dict(color=ACCENT_EMERALD, width=2.2, dash="dash"),
+        hovertemplate="Hour %{x:02d}:00<br>Channel Depth: %{y:.2f} m<extra></extra>",
+    ))
+
+    fig.update_layout(
+        yaxis=dict(title="Arrivals/hr & Queue Length (craft)", gridcolor=GRID_COLOR, zerolinecolor=BORDER_COLOR),
+        yaxis2=dict(
+            title="Channel Tidal Depth (m)",
+            overlaying="y",
+            side="right",
+            showgrid=False,
+            tickfont=dict(color=ACCENT_EMERALD, size=10),
+            title_font=dict(color=ACCENT_EMERALD, size=11),
+        ),
+        xaxis=dict(title="Hour of Day (24h Diurnal Cycle)", dtick=2),
+    )
+    return _apply_dark_layout(fig, height=360, title="24-Hour Diurnal Bulungan Arrival Surge vs. Tidal Depth & Queue")
+
+
+def plot_interactive_delay_attribution(scenario_results: List[Dict[str, Any]]) -> go.Figure:
+    """Stacked bar chart separating anchorage wait into Tidal Gate vs Resource Queue delay."""
+    names = [r["name"] for r in scenario_results]
+    tidal_w = [r.get("avg_tidal_wait", 0.0) for r in scenario_results]
+    res_w = [r.get("avg_resource_wait", 0.0) for r in scenario_results]
+    chan_w = [r.get("avg_channel_wait", 0.0) for r in scenario_results]
+
+    fig = go.Figure()
+    fig.add_trace(go.Bar(
+        name="Tidal Gate Wait (Draft > Depth)",
+        x=names,
+        y=tidal_w,
+        marker=dict(color=ACCENT_AMBER),
+        hovertemplate="Tidal Gate Wait: %{y:.2f} hrs<extra></extra>",
+    ))
+    fig.add_trace(go.Bar(
+        name="Banca / Berth Resource Queue Wait",
+        x=names,
+        y=res_w,
+        marker=dict(color=ACCENT_ROSE),
+        hovertemplate="Resource Queue Wait: %{y:.2f} hrs<extra></extra>",
+    ))
+    fig.add_trace(go.Bar(
+        name="Channel Transit Contention (Incl. Shuttles)",
+        x=names,
+        y=chan_w,
+        marker=dict(color=ACCENT_PURPLE),
+        hovertemplate="Channel Contention: %{y:.2f} hrs<extra></extra>",
+    ))
+    fig.update_layout(barmode="stack")
+    fig.update_xaxes(tickangle=-15)
+    fig.update_yaxes(title_text="Mean Delay Component (Hours)")
+    return _apply_dark_layout(fig, height=360, title="Delay Attribution by Physical Cause (Tidal vs. Resource vs. Channel)")
+
+
+def plot_interactive_sensitivity_tipping_point(sweep_rows: List[Dict[str, Any]],
+                                               param_label: str = "Base Arrival Rate λ₀ (craft/hr)") -> go.Figure:
+    """Interactive sensitivity sweep showing mean/P90 delay and resource saturation tipping point."""
+    xs = [r["value"] for r in sweep_rows]
+    mean_w = [r["avg_wait_h"] for r in sweep_rows]
+    p90_w = [r["p90_wait_h"] for r in sweep_rows]
+    banca_u = [r["banca_util_pct"] for r in sweep_rows]
+
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(
+        x=xs, y=mean_w, mode="lines+markers",
+        name="Mean Wait Wq (hrs)",
+        line=dict(color=ACCENT_CYAN, width=2.5),
+        hovertemplate=f"{param_label}: %{{x}}<br>Mean Wait: %{{y:.2f}} hrs<extra></extra>",
+    ))
+    fig.add_trace(go.Scatter(
+        x=xs, y=p90_w, mode="lines+markers",
+        name="P90 Tail Wait (hrs)",
+        line=dict(color=ACCENT_ROSE, width=2.0, dash="dot"),
+        hovertemplate=f"{param_label}: %{{x}}<br>P90 Wait: %{{y:.2f}} hrs<extra></extra>",
+    ))
+    fig.add_trace(go.Scatter(
+        x=xs, y=banca_u, mode="lines",
+        name="Banca Utilization (%)",
+        yaxis="y2",
+        line=dict(color=ACCENT_AMBER, width=2.0, dash="dash"),
+        hovertemplate=f"{param_label}: %{{x}}<br>Banca Saturation: %{{y:.1f}}%<extra></extra>",
+    ))
+    fig.update_layout(
+        yaxis=dict(title="Waiting Time (Hours)"),
+        yaxis2=dict(
+            title="Resource Saturation (%)",
+            overlaying="y",
+            side="right",
+            range=[0, 105],
+            showgrid=False,
+            tickfont=dict(color=ACCENT_AMBER, size=10),
+            title_font=dict(color=ACCENT_AMBER, size=11),
+        ),
+        xaxis=dict(title=param_label),
+    )
+    return _apply_dark_layout(fig, height=360, title="System Capacity Tipping-Point Curve (Demand Stress Test)")

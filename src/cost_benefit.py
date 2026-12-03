@@ -33,6 +33,7 @@ AMORTIZATION_WEEKS_CAPEX = 156            # 3-Year amortization horizon (3 * 52 
 CAPEX_CHANNEL_DREDGING = 1500000.0        # Capital dredging of river bar mouth for deep passage
 CAPEX_BERTH_EXPANSION = 600000.0          # Additional landing pontoon installation
 CAPEX_BANCA_MODIFICATION = 45000.0        # High-capacity insulated fish holds per banca
+CAPEX_MECHANICAL_WINCHES = 450000.0       # Quay offloading hoists / mechanical winches
 
 
 def calculate_vessel_economic_loss(cargo_units: int, delay_hours: float) -> Dict[str, float]:
@@ -61,12 +62,13 @@ def calculate_vessel_economic_loss(cargo_units: int, delay_hours: float) -> Dict
 
 
 def estimate_scenario_incremental_cost(scenario_params: Dict[str, Any],
-                                      baseline_params: Dict[str, Any]) -> Tuple[float, List[str]]:
+                                      baseline_params: Dict[str, Any]) -> Tuple[float, List[str], float]:
     """
-    Computes the weekly operational & amortized capital expenditure of an intervention.
-    Returns (total_weekly_cost, breakdown_list).
+    Computes the weekly operational & amortized capital expenditure of an intervention,
+    plus total upfront CAPEX. Returns (total_weekly_cost, breakdown_list, capex_total).
     """
     total_weekly_cost = 0.0
+    capex_total = 0.0
     breakdown = []
 
     # 1. Additional Shuttle Bancas
@@ -79,22 +81,35 @@ def estimate_scenario_incremental_cost(scenario_params: Dict[str, Any],
     # 2. Additional Wharf Berths / Pontoons
     delta_berths = scenario_params.get("num_berths", 3) - baseline_params.get("num_berths", 3)
     if delta_berths > 0:
-        capex_amortized = (delta_berths * CAPEX_BERTH_EXPANSION) / AMORTIZATION_WEEKS_CAPEX
+        berth_capex = delta_berths * CAPEX_BERTH_EXPANSION
+        capex_total += berth_capex
+        capex_amortized = berth_capex / AMORTIZATION_WEEKS_CAPEX
         opex_berths = delta_berths * WEEKLY_COST_PER_WHARF_BERTH
         combined_berth = capex_amortized + opex_berths
         total_weekly_cost += combined_berth
         breakdown.append(f"+{delta_berths} Wharf Berths (Amortized + Ops): PHP {combined_berth:,.0f}/wk")
 
-    # 3. Channel Dredging (Enabling faster travel & higher direct docking)
+    # 2b. Mechanical Offloading Winches (if unload duration improved beyond baseline)
+    base_unload = baseline_params.get("unload_time_mean", 1.0)
+    scen_unload = scenario_params.get("unload_time_mean", base_unload)
+    if scen_unload < base_unload * 0.85:
+        capex_total += CAPEX_MECHANICAL_WINCHES
+        weekly_winch = CAPEX_MECHANICAL_WINCHES / AMORTIZATION_WEEKS_CAPEX
+        total_weekly_cost += weekly_winch
+        breakdown.append(f"Quay Offloading Winches (Amortized): PHP {weekly_winch:,.0f}/wk")
+
+    # 3. Channel Dredging (Enabling faster travel & removing tidal draft barrier)
     dredged = scenario_params.get("dredged_channel", False) or (scenario_params.get("direct_dock_probability", 0.15) > 0.35)
     if dredged and not baseline_params.get("dredged_channel", False):
+        capex_total += CAPEX_CHANNEL_DREDGING
         weekly_dredge = CAPEX_CHANNEL_DREDGING / AMORTIZATION_WEEKS_CAPEX
         total_weekly_cost += weekly_dredge
         breakdown.append(f"Channel Dredging (Amortized 3-yr): PHP {weekly_dredge:,.0f}/wk")
 
     # 4. Scheduling / Priority Appointment System
-    scheduling_enabled = scenario_params.get("scheduling_priority", False)
-    if scheduling_enabled and not baseline_params.get("scheduling_priority", False):
+    scheduling_enabled = scenario_params.get("scheduling_priority", False) or scenario_params.get("staggered_scheduling", False)
+    base_sched = baseline_params.get("scheduling_priority", False) or baseline_params.get("staggered_scheduling", False)
+    if scheduling_enabled and not base_sched:
         total_weekly_cost += WEEKLY_COST_SCHEDULING_SYSTEM
         breakdown.append(f"Port Slot Scheduling System: PHP {WEEKLY_COST_SCHEDULING_SYSTEM:,.0f}/wk")
 
@@ -102,14 +117,16 @@ def estimate_scenario_incremental_cost(scenario_params: Dict[str, Any],
     delta_cap = scenario_params.get("small_boat_capacity", 20) - baseline_params.get("small_boat_capacity", 20)
     if delta_cap > 0:
         fleet = scenario_params.get("num_small_boats", 10)
-        weekly_mod = (fleet * CAPEX_BANCA_MODIFICATION) / AMORTIZATION_WEEKS_CAPEX
+        mod_capex = fleet * CAPEX_BANCA_MODIFICATION
+        capex_total += mod_capex
+        weekly_mod = mod_capex / AMORTIZATION_WEEKS_CAPEX
         total_weekly_cost += weekly_mod
         breakdown.append(f"Banca Hold Insulated Upgrade: PHP {weekly_mod:,.0f}/wk")
 
     if not breakdown:
         breakdown.append("Baseline Operations (No added investment)")
 
-    return round(total_weekly_cost, 2), breakdown
+    return round(total_weekly_cost, 2), breakdown, round(capex_total, 2)
 
 
 def analyze_scenarios(baseline_result: Dict[str, Any], baseline_params: Dict[str, Any],
@@ -128,25 +145,31 @@ def analyze_scenarios(baseline_result: Dict[str, Any], baseline_params: Dict[str
         # Economic savings from reduced delay & spoilage
         gross_weekly_savings = max(0.0, baseline_loss - scenario_loss)
         
-        # Implementation cost
-        weekly_cost, breakdown = estimate_scenario_incremental_cost(params, baseline_params)
+        # Implementation cost & CAPEX
+        weekly_cost, breakdown, capex_total = estimate_scenario_incremental_cost(params, baseline_params)
         
         # Net Benefit & Benefit-Cost Ratio
         net_weekly_benefit = gross_weekly_savings - weekly_cost
         bcr = (gross_weekly_savings / weekly_cost) if weekly_cost > 0 else (1.0 if gross_weekly_savings == 0 else 99.9)
         
-        # Payback period in months
-        payback_months = (weekly_cost * 4.33 / gross_weekly_savings * 12) if gross_weekly_savings > weekly_cost else 0.0
+        # Capital payback period in months (4.333 weeks/month)
+        if capex_total > 0 and net_weekly_benefit > 0:
+            payback_months = capex_total / (net_weekly_benefit * 4.333)
+        else:
+            payback_months = 0.0
         
         analysis.append({
             "name": scenario_name,
+            "accounting_horizon": "168h (1 operational week)",
             "avg_wait_hours": res.get("avg_wait", 0.0),
             "avg_turnaround_hours": res.get("avg_total", 0.0),
             "weekly_delay_loss_php": scenario_loss,
             "gross_weekly_savings_php": gross_weekly_savings,
+            "capex_total_php": capex_total,
             "incremental_weekly_cost_php": weekly_cost,
             "net_weekly_benefit_php": net_weekly_benefit,
             "benefit_cost_ratio": round(bcr, 2),
+            "payback_months": round(payback_months, 2),
             "cost_breakdown": breakdown,
             "is_economically_viable": net_weekly_benefit > 0
         })

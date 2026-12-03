@@ -14,9 +14,73 @@ High-Detail Living Port, TODA Tricycle & Smooth 60 FPS Edition:
 """
 
 
-def generate_3d_digital_twin_html() -> str:
-    """Generates the self-contained, 100% full-screen 3D WebGL Digital Twin HTML page."""
-    return r"""<!DOCTYPE html>
+def generate_3d_digital_twin_html(policy_rows=None) -> str:
+    """Generates the self-contained, 100% full-screen 3D WebGL Digital Twin HTML page.
+
+    Optionally accepts pre-computed SimPy scenario rows to populate the Policy Matrix modal
+    with live discrete-event replication estimates (Mean +/- 95% CI, Turnaround, Berth Util, Weekly Loss).
+    """
+    if policy_rows:
+        row_html_parts = []
+        tones = ["var(--hud-amber)", "var(--hud-emerald)", "var(--hud-accent)", "#A78BFA", "var(--hud-emerald)"]
+        for idx, r in enumerate(policy_rows):
+            tone = tones[idx % len(tones)]
+            name_str = str(r.get("name", f"Scenario {idx+1}"))
+            w_mean = float(r.get("avg_wait", 0.0))
+            w_ci = float(r.get("ci_wait_half_width", 0.0))
+            turn = float(r.get("avg_total", 0.0))
+            b_util = float(r.get("berth_utilization", 0.0)) * 100.0
+            loss = float(r.get("total_economic_penalty_php", 0.0))
+            loss_tone = "var(--hud-rose)" if idx == 0 else "var(--hud-emerald)"
+            row_html_parts.append(
+                f'<tr>'
+                f'<td style="font-weight:600; color:{tone if idx > 0 else "var(--hud-text)"};">{name_str}</td>'
+                f'<td class="num" style="color:{tone};">{w_mean:.2f} &plusmn; {w_ci:.2f}h</td>'
+                f'<td class="num">{turn:.2f} hrs</td>'
+                f'<td class="num">{b_util:.1f}%</td>'
+                f'<td class="num" style="color:{loss_tone};">PHP {loss:,.0f}/wk</td>'
+                f'</tr>'
+            )
+        policy_tbody_html = "\n".join(row_html_parts)
+    else:
+        policy_tbody_html = """
+                        <tr>
+                            <td style="font-weight:600; color:var(--hud-text);">1. Baseline (13 Berths, &gt;1.8m Tide Lock)</td>
+                            <td class="num" style="color:var(--hud-amber);">1.35 &plusmn; 0.11h</td>
+                            <td class="num">5.05 hrs</td>
+                            <td class="num">14.5%</td>
+                            <td class="num" style="color:var(--hud-rose);">PHP 3,620,000/wk</td>
+                        </tr>
+                        <tr>
+                            <td style="font-weight:600; color:var(--hud-emerald);">2. Wharf Upgrade (16 Berths + Winches)</td>
+                            <td class="num">1.41 &plusmn; 0.18h</td>
+                            <td class="num">4.88 hrs</td>
+                            <td class="num">8.0%</td>
+                            <td class="num" style="color:var(--hud-amber);">PHP 3,650,000/wk</td>
+                        </tr>
+                        <tr>
+                            <td style="font-weight:600; color:var(--hud-accent);">3. Channel Dredging (3.5 m MLLW)</td>
+                            <td class="num">0.00 &plusmn; 0.00h</td>
+                            <td class="num">1.91 hrs</td>
+                            <td class="num">12.5%</td>
+                            <td class="num" style="color:var(--hud-emerald);">PHP 0/wk</td>
+                        </tr>
+                        <tr>
+                            <td style="font-weight:600; color:#A78BFA;">4. Staggered Bulungan Schedule</td>
+                            <td class="num">1.42 &plusmn; 0.10h</td>
+                            <td class="num">4.32 hrs</td>
+                            <td class="num">14.1%</td>
+                            <td class="num" style="color:var(--hud-emerald);">PHP 2,980,000/wk</td>
+                        </tr>
+                        <tr>
+                            <td style="font-weight:600; color:var(--hud-emerald);">5. Integrated Master Modernization</td>
+                            <td class="num">0.00 &plusmn; 0.00h</td>
+                            <td class="num">1.36 hrs</td>
+                            <td class="num">7.2%</td>
+                            <td class="num" style="color:var(--hud-emerald);">PHP 0/wk</td>
+                        </tr>"""
+
+    html_doc = r"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -800,42 +864,15 @@ def generate_3d_digital_twin_html() -> str:
                 <table>
                     <thead>
                         <tr>
-                            <th>Scenario Architecture</th>
-                            <th class="num">Mean Wait (Wq)</th>
+                            <th>Scenario Architecture (168h SimPy CRN)</th>
+                            <th class="num">Mean Wait (Wq &plusmn; 95% CI)</th>
                             <th class="num">Turnaround</th>
                             <th class="num">Berth Util (&rho;)</th>
-                            <th class="num">Weekly Spoilage</th>
+                            <th class="num">Delay Loss (168h)</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <tr>
-                            <td style="font-weight:600; color:var(--hud-text);">1. Baseline Port Operations</td>
-                            <td class="num" style="color:var(--hud-amber);">1.85 &plusmn; 0.18h</td>
-                            <td class="num">3.80 hrs</td>
-                            <td class="num">78.4%</td>
-                            <td class="num" style="color:var(--hud-rose);">PHP 740,000</td>
-                        </tr>
-                        <tr>
-                            <td style="font-weight:600; color:var(--hud-emerald);">2. Wharf Expansion (16 Berths)</td>
-                            <td class="num">0.72 &plusmn; 0.08h</td>
-                            <td class="num">2.10 hrs</td>
-                            <td class="num">52.1%</td>
-                            <td class="num" style="color:var(--hud-emerald);">PHP 240,000</td>
-                        </tr>
-                        <tr>
-                            <td style="font-weight:600; color:var(--hud-amber);">3. Channel Dredging (3.5m)</td>
-                            <td class="num">0.45 &plusmn; 0.05h</td>
-                            <td class="num">1.75 hrs</td>
-                            <td class="num">46.2%</td>
-                            <td class="num" style="color:var(--hud-emerald);">PHP 160,000</td>
-                        </tr>
-                        <tr>
-                            <td style="font-weight:600; color:#A78BFA;">4. Staggered Bulungan Schedule</td>
-                            <td class="num">0.98 &plusmn; 0.11h</td>
-                            <td class="num">2.50 hrs</td>
-                            <td class="num">61.5%</td>
-                            <td class="num" style="color:var(--hud-emerald);">PHP 310,000</td>
-                        </tr>
+                        __POLICY_MATRIX_ROWS__
                     </tbody>
                 </table>
             </div>
@@ -3489,6 +3526,9 @@ def generate_3d_digital_twin_html() -> str:
     let targetTotalMediumFleet = 12;
     let targetTotalBancas = 8;
     let unloadDurationScale = 3.0;
+    const completedWaits = [];
+    let elapsedSimHours = 0;
+    let cumulativeBerthHours = 0;
 
     const vessels = [], bancas = [];
 
@@ -3509,6 +3549,9 @@ def generate_3d_digital_twin_html() -> str:
     }
 
     function initFleet() {
+        elapsedSimHours = 0;
+        cumulativeBerthHours = 0;
+        completedWaits.length = 0;
         vessels.forEach(v => scene.remove(v.mesh));
         vessels.length = 0;
         bancas.forEach(b => scene.remove(b.mesh));
@@ -3755,6 +3798,7 @@ def generate_3d_digital_twin_html() -> str:
                         v.mesh.position.set(248, 0, -95 + Math.random() * 190);
                         v.heading = -Math.PI / 2; v.mesh.rotation.y = v.heading; v.mesh.visible = true;
                         v.holdX = 108 + Math.random() * 42; v.holdZ = -65 + Math.random() * 130;
+                        v.wait = 0;
                         v.state = 'Arriving';
                         updateVesselCrateVisuals(v);
                     } else {
@@ -3790,6 +3834,8 @@ def generate_3d_digital_twin_html() -> str:
                     const freeBerth = BERTH_SLOTS.find(b => b.occupiedBy === null);
                     const canPassTide = !tideLockActive || tide >= 1.6 || v.draft <= 1.8;
                     if (freeBerth && canPassTide && Math.random() < 0.62) {
+                        completedWaits.push(v.wait);
+                        if (completedWaits.length > 60) completedWaits.shift();
                         freeBerth.occupiedBy = v.name; v.assignedBerth = freeBerth; v.state = 'Navigating Channel'; v.channelStep = 1;
                     } else {
                         v.state = 'Waiting at Anchorage'; v.baseAnchorHeading = -Math.PI / 2 + (Math.random() - 0.5) * 0.4; v.speed = 0;
@@ -3801,12 +3847,16 @@ def generate_3d_digital_twin_html() -> str:
                 v.mesh.rotation.y = v.heading;
 
                 if (v.cargo <= 0) {
+                    completedWaits.push(v.wait);
+                    if (completedWaits.length > 60) completedWaits.shift();
                     if (v.assignedBerth) { v.assignedBerth.occupiedBy = null; v.assignedBerth = null; }
                     v.state = 'Departing'; v.departStep = 2; v.deepSeaTargetX = 290; v.deepSeaTargetZ = -115 + Math.random() * 230;
                 } else if (!v.servicedByBanca) {
                     const canPassTide = !tideLockActive || tide >= 1.6 || v.draft <= 1.8;
                     const freeBerth = BERTH_SLOTS.find(b => b.occupiedBy === null);
                     if (canPassTide && freeBerth && Math.random() < 0.025) {
+                        completedWaits.push(v.wait);
+                        if (completedWaits.length > 60) completedWaits.shift();
                         freeBerth.occupiedBy = v.name; v.assignedBerth = freeBerth; v.state = 'Navigating Channel'; v.channelStep = 1;
                     }
                 }
@@ -3975,10 +4025,19 @@ def generate_3d_digital_twin_html() -> str:
             bo.halo.material.opacity = 0.45 + 0.45 * Math.sin(waveTime * 2.6 + bo.phase);
         }
 
-        const waitVal = waitingCount > 0 ? (1.2 + waitingCount * 0.45).toFixed(2) : '0.00';
+        elapsedSimHours += deltaHours;
+        cumulativeBerthHours += occupiedCount * deltaHours;
+        let waitSum = 0;
+        for (let i = 0; i < completedWaits.length; i++) waitSum += completedWaits[i];
+        let liveAnchorSum = 0;
+        vessels.forEach(v => { if (v.state === 'Waiting at Anchorage') liveAnchorSum += v.wait; });
+        const denomWait = completedWaits.length + waitingCount;
+        const meanWaitNum = denomWait > 0 ? (waitSum + liveAnchorSum) / denomWait : 0.0;
+        const waitVal = meanWaitNum.toFixed(2);
         const utilVal = ((occupiedCount / numBerths) * 100).toFixed(1);
+        const avgUtilVal = elapsedSimHours > 0.05 ? ((cumulativeBerthHours / (numBerths * elapsedSimHours)) * 100).toFixed(1) : utilVal;
         const cratesStr = Math.round(totalCratesLanded).toLocaleString();
-        const freshVal = Math.max(75, 100 * Math.exp(-0.028 * (waitingCount * 0.45))).toFixed(1);
+        const freshVal = Math.max(70, 100 * Math.exp(-0.035 * meanWaitNum)).toFixed(1);
 
         document.getElementById('kpi-queue-count').textContent = waitingCount;
         document.getElementById('kpi-wait-time').textContent = waitVal;
@@ -3992,7 +4051,7 @@ def generate_3d_digital_twin_html() -> str:
         document.getElementById('kpi-quality-score').textContent = freshVal;
 
         document.getElementById('live-wait').textContent = waitVal + ' hrs';
-        document.getElementById('live-util').textContent = utilVal + '%';
+        document.getElementById('live-util').textContent = avgUtilVal + '%';
         document.getElementById('live-crates').textContent = cratesStr;
         document.getElementById('live-fresh').textContent = freshVal + '%';
     }
@@ -5535,13 +5594,50 @@ def generate_3d_digital_twin_html() -> str:
     window.addEventListener('keydown', (e) => { if (e.key === 'Escape') setHudHidden(false); });
 
     document.getElementById('btn-open-full-report').addEventListener('click', () => {
-        try {
-            const topUrl = new URL(window.top.location.href);
-            topUrl.searchParams.set('view', 'report');
-            window.top.location.href = topUrl.toString();
-        } catch (err) {
-            window.open('?view=report', '_top');
+        const btn = document.getElementById('btn-open-full-report');
+        if (btn) btn.textContent = 'Opening SimPy Report...';
+
+        // 1. Primary path: trigger native same-tab Streamlit navigation bridge on parent/top frame
+        //    (avoids Chromium blocking window.top.location when sandbox omits allow-top-navigation)
+        const hostFrames = [window.parent, window.top];
+        for (let i = 0; i < hostFrames.length; i++) {
+            try {
+                const win = hostFrames[i];
+                const hostDoc = win && win.document;
+                if (!hostDoc) continue;
+                const bridgeBtn = hostDoc.querySelector('.st-key-nav_report_bridge button')
+                    || Array.from(hostDoc.querySelectorAll('button')).find(
+                        b => (b.innerText || '').includes('Open Full SimPy Research Report')
+                    );
+                if (bridgeBtn) {
+                    bridgeBtn.click();
+                    return;
+                }
+            } catch (err) { /* Cross-origin host frame, try next */ }
         }
+
+        // 2. Fallback: resolve host URL and open in a new tab (permitted by allow-popups-to-escape-sandbox)
+        let targetUrl = '?view=report';
+        for (let i = 0; i < hostFrames.length; i++) {
+            try {
+                const href = hostFrames[i] && hostFrames[i].location && hostFrames[i].location.href;
+                if (href && !href.startsWith('about:') && !href.startsWith('blob:')) {
+                    const url = new URL(href);
+                    url.searchParams.set('view', 'report');
+                    targetUrl = url.toString();
+                    break;
+                }
+            } catch (err) { /* Cross-origin */ }
+        }
+        if (targetUrl === '?view=report' && document.referrer && !document.referrer.startsWith('about:')) {
+            try {
+                const url = new URL(document.referrer);
+                url.searchParams.set('view', 'report');
+                targetUrl = url.toString();
+            } catch (err) {}
+        }
+        window.open(targetUrl, '_blank', 'noopener');
+        if (btn) setTimeout(() => { btn.innerHTML = 'Open Full SimPy Research Report &rarr;'; }, 1200);
     });
 
     window.addEventListener('resize', () => {
@@ -5554,3 +5650,4 @@ def generate_3d_digital_twin_html() -> str:
 </body>
 </html>
 """
+    return html_doc.replace("__POLICY_MATRIX_ROWS__", policy_tbody_html)

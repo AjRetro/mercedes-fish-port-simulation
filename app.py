@@ -80,7 +80,13 @@ def render_embedded_html(html_content: str, height: int, alt: str = "Mercedes Po
 
 
 from src.model import run_simulation
-from src.scenarios import run_all_scenarios_for_ui, get_default_scenario_definitions
+from src.scenarios import (
+    run_all_scenarios_for_ui,
+    get_default_scenario_definitions,
+    run_paper_benchmark_suite,
+    get_paper_benchmark_scenario_definitions,
+    run_sensitivity_sweep,
+)
 from src.cost_benefit import analyze_scenarios, calculate_vessel_economic_loss, PRICE_PER_BANYERA_GRADE_A
 from src.prng import LehmerLCG, CRNStreamManager
 from src.data_loader import compute_parameters_from_df, load_field_observations
@@ -94,6 +100,9 @@ from src.interactive_charts import (
     plot_interactive_economics_comparison,
     plot_interactive_fish_perishability_curve,
     plot_interactive_lattice,
+    plot_interactive_diurnal_profile,
+    plot_interactive_delay_attribution,
+    plot_interactive_sensitivity_tipping_point,
 )
 
 # ==============================================================================
@@ -107,6 +116,12 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="collapsed" if view_mode == "3d" else "expanded",
 )
+
+@st.cache_data(show_spinner=False)
+def get_cached_3d_policy_rows():
+    """Run lightweight 8-rep SimPy paper benchmark so 3D modal reflects real DES outputs."""
+    return run_paper_benchmark_suite(num_replications=8, sim_time=168.0, warmup_time=24.0, base_arrival_rate=0.45)
+
 
 # ==============================================================================
 # VIEW MODE 1: 100% FULL-SCREEN 3D DIGITAL TWIN (?view=3d)
@@ -147,12 +162,31 @@ if view_mode == "3d":
                 border: none !important;
                 z-index: 1 !important;
             }
+            .st-key-nav_report_bridge {
+                position: fixed !important;
+                left: 0 !important;
+                top: 0 !important;
+                width: 2px !important;
+                height: 2px !important;
+                overflow: hidden !important;
+                opacity: 0.001 !important;
+                pointer-events: auto !important;
+                z-index: 0 !important;
+            }
         </style>
         """,
         unsafe_allow_html=True,
     )
 
-    html_3d = generate_3d_digital_twin_html()
+    if st.button("Open Full SimPy Research Report", key="nav_report_bridge"):
+        st.query_params["view"] = "report"
+        st.rerun()
+
+    try:
+        policy_rows_3d = get_cached_3d_policy_rows()
+    except Exception:
+        policy_rows_3d = None
+    html_3d = generate_3d_digital_twin_html(policy_rows=policy_rows_3d)
     render_embedded_html(html_3d, height=1080, alt="Mercedes Fish Port — 3D DES Digital Twin")
     st.stop()
 
@@ -560,18 +594,23 @@ def render_card(
 # ==============================================================================
 with st.sidebar:
     with st.expander("1. Physical Harbor Topology", expanded=True):
+        use_paper_preset = st.checkbox(
+            "Match Paper Config (13 Berths · 8 Bancas · Tide Gate)",
+            value=True,
+            help="Switches default baseline between the 13-berth Expanded Wharf (PDF Paper) and legacy 3-berth constrained setup.",
+        )
         num_berths = st.slider(
             "Wharf Berths (Physical Slips)",
             min_value=1,
             max_value=16,
-            value=3,
+            value=13 if use_paper_preset else 3,
             help="Physical wharf docking slips available for vessel unloading.",
         )
         num_small_boats = st.slider(
             "Shuttle Banca Fleet Size",
             min_value=2,
             max_value=25,
-            value=8,
+            value=8 if use_paper_preset else 10,
             help="Pool of lightering bancas shuttling banyera fish crates.",
         )
         channel_capacity = st.slider(
@@ -588,9 +627,14 @@ with st.sidebar:
             value=2,
             help="Number of lightering bancas assigned simultaneously to one anchored vessel.",
         )
+        use_tidal_gate = st.checkbox(
+            "Enforce Semi-Diurnal Tidal Gate (>1.8m Draft Lock)",
+            value=use_paper_preset,
+            help="Eq. (4): Restricts direct entry when H(t) < draft + 0.30m UKC.",
+        )
 
     with st.expander("2. Maritime Demand & Arrivals", expanded=True):
-        calibrated_lambda = 0.34
+        calibrated_lambda = 0.45 if use_paper_preset else 0.34
         calibrated_direct_dock = 0.15
 
         arrival_rate = st.slider(
@@ -598,16 +642,16 @@ with st.sidebar:
             min_value=0.1,
             max_value=1.5,
             value=float(calibrated_lambda),
-            step=0.02,
+            step=0.01,
             help="Baseline off-peak arrival intensity (vessels/hour).",
         )
         direct_dock_probability = st.slider(
-            "Direct Berth Landing Ratio",
+            "Direct Berth Ratio (When Tide Gate Off)",
             min_value=0.0,
             max_value=0.8,
             value=float(calibrated_direct_dock),
             step=0.05,
-            help="Share of vessels with drafts shallow enough for direct berthing.",
+            help="Share of vessels with drafts shallow enough for direct berthing when Eq. (4) tidal gate is disabled.",
         )
         small_boat_capacity = st.slider(
             "Banca Capacity (Banyeras)",
@@ -638,13 +682,19 @@ with st.sidebar:
         else:
             st.caption("Using calibrated Mercedes Fish Port baseline parameters.")
 
+        warmup_hours = st.select_slider(
+            "Warm-Up Period (Steady State)",
+            options=[0, 12, 24, 48],
+            value=24,
+            format_func=lambda x: f"{x} hrs" if x > 0 else "0 hrs (None)",
+        )
         sim_time_hours = st.select_slider(
-            "Simulation Horizon",
+            "Observation Window (T)",
             options=[24, 48, 72, 168, 336, 720],
             value=168,
             format_func=lambda x: f"{x} hrs ({x // 24} days)",
         )
-        num_replications = st.slider("Independent CRN Replications", min_value=1, max_value=15, value=5)
+        num_replications = st.slider("Independent CRN Replications", min_value=1, max_value=30, value=10)
 
 # ==============================================================================
 # MAIN ANALYTICAL TABS
@@ -674,7 +724,12 @@ with tab1:
     with col_run:
         run_sim_btn = st.button("Run SimPy Trial", type="primary", use_container_width=True)
 
-    if run_sim_btn or "last_stats" not in st.session_state:
+    sim_sig = (
+        sim_time_hours, warmup_hours, num_berths, num_small_boats,
+        arrival_rate, small_boat_capacity, direct_dock_probability,
+        channel_capacity, max_parallel_bancas, use_tidal_gate,
+    )
+    if run_sim_btn or "last_stats" not in st.session_state or st.session_state.get("last_sim_sig") != sim_sig:
         with st.spinner("Executing discrete-event simulation..."):
             sim_stats = run_simulation(
                 sim_time=float(sim_time_hours),
@@ -683,48 +738,53 @@ with tab1:
                 arrival_rate=arrival_rate,
                 unload_time_mean=1.0,
                 small_boat_capacity=small_boat_capacity,
-                load_time=0.3,
-                travel_time=0.5,
-                unload_time=0.4,
+                load_time=0.25 if use_paper_preset else 0.30,
+                travel_time=0.25 if use_paper_preset else 0.50,
+                unload_time=0.30 if use_paper_preset else 0.40,
                 direct_dock_probability=direct_dock_probability,
                 channel_capacity=channel_capacity,
                 max_parallel_bancas=max_parallel_bancas,
+                channel_transit_time=0.20,
+                use_tidal_gate=use_tidal_gate,
+                warmup_time=float(warmup_hours),
                 seed=20261024,
                 quiet=True,
             )
             st.session_state["last_stats"] = sim_stats
+            st.session_state["last_sim_sig"] = sim_sig
 
     stats = st.session_state["last_stats"]
     kpi = stats.compute_summary_kpis()
 
     banca_sat = kpi["banca_utilization"] * 100
     berth_sat = kpi["berth_utilization"] * 100
-    is_saturated = banca_sat > 90 or berth_sat > 85
+    is_saturated = banca_sat > 85 or berth_sat > 85
     status_color = T["rose"] if is_saturated else T["emerald"]
-    status_msg = "Capacity Exhaustion Detected" if is_saturated else "Balanced Maritime Flow"
+    status_msg = "Capacity Bottleneck Detected" if is_saturated else "Balanced Maritime Flow"
 
     with col_state:
         st.markdown(
             f"<div style='padding-top: 0.45rem; font-size: 0.86rem; color: {T['muted']};'>"
             f"Operational Regime: <strong style='color: {status_color};'>{status_msg}</strong> "
-            f"&nbsp;&middot;&nbsp; Horizon: <strong>{sim_time_hours} hrs</strong> "
-            f"&nbsp;&middot;&nbsp; Vessels Cleared: <strong>{kpi['boats_completed']}</strong>"
+            f"&nbsp;&middot;&nbsp; Horizon: <strong>{sim_time_hours}h</strong> (+{warmup_hours}h warm-up) "
+            f"&nbsp;&middot;&nbsp; Completed: <strong>{kpi['boats_completed']}</strong> "
+            f"&nbsp;&middot;&nbsp; In-System (Censored): <strong>{kpi['boats_in_system_end']}</strong>"
             f"</div>",
             unsafe_allow_html=True,
         )
 
     # Tier 1: Maritime Velocity & Queueing Dwell
-    st.markdown('<div class="section-heading">1. Maritime Velocity &amp; Queueing Dwell</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-heading">1. Maritime Velocity, Tail Latency &amp; Delay Attribution</div>', unsafe_allow_html=True)
     m1, m2, m3, m4 = st.columns(4)
     with m1:
         st.markdown(
             render_card(
-                "Mean Anchorage Wait",
+                "Mean Anchorage Wait (Wq)",
                 f"{kpi['avg_wait_time']:.2f}",
                 "hrs",
-                f"Peak dwell: {kpi['max_wait_time']:.2f} hrs",
-                status_text="Congested" if kpi["avg_wait_time"] > 4.0 else "Nominal",
-                status_tone="bad" if kpi["avg_wait_time"] > 4.0 else "ok",
+                f"Tidal: {kpi['avg_tidal_wait_time']:.2f}h · Queue: {kpi['avg_resource_wait_time']:.2f}h · P90: {kpi['p90_wait_time']:.2f}h",
+                status_text="Congested" if kpi["avg_wait_time"] > 3.0 else "Nominal",
+                status_tone="bad" if kpi["avg_wait_time"] > 3.0 else "ok",
                 accent="blue",
             ),
             unsafe_allow_html=True,
@@ -732,10 +792,10 @@ with tab1:
     with m2:
         st.markdown(
             render_card(
-                "Total Port Turnaround",
+                "Turnaround & Throughput (X)",
                 f"{kpi['avg_total_time']:.2f}",
                 "hrs",
-                f"{kpi['boats_completed']} vessels cleared",
+                f"{kpi['throughput_per_day']:.1f} craft/day · {kpi['total_banyeras_landed']:,} tubs",
                 accent="emerald",
             ),
             unsafe_allow_html=True,
@@ -746,7 +806,7 @@ with tab1:
                 "Time-Avg Queue (Lq)",
                 f"{kpi['time_avg_anchorage_queue']:.2f}",
                 "craft",
-                f"{kpi['boats_arrived']} total arrivals",
+                f"{kpi['boats_arrived']} arrived · {kpi['boats_in_system_end']} censored at end",
                 accent="purple",
             ),
             unsafe_allow_html=True,
@@ -758,8 +818,8 @@ with tab1:
                 f"{kpi['littles_law_error_pct']:.1f}",
                 "%",
                 "Lq = λ · Wq conservation check",
-                status_text="Verified",
-                status_tone="ok",
+                status_text="Verified" if kpi["littles_law_error_pct"] < 5.0 else "Transient",
+                status_tone="ok" if kpi["littles_law_error_pct"] < 5.0 else "warn",
                 accent="emerald",
             ),
             unsafe_allow_html=True,
@@ -774,7 +834,7 @@ with tab1:
                 "Wharf Berth Utilization",
                 f"{berth_sat:.1f}",
                 "%",
-                f"{num_berths} active berths",
+                f"{num_berths} active berths (Direct + Banca slips)",
                 status_text="Near Limit" if berth_sat > 80 else "Available",
                 status_tone="warn" if berth_sat > 80 else "ok",
                 accent="amber",
@@ -787,9 +847,9 @@ with tab1:
                 "Shuttle Banca Saturation",
                 f"{banca_sat:.1f}",
                 "%",
-                f"{num_small_boats} active bancas",
-                status_text="Bottleneck" if banca_sat > 90 else "Normal",
-                status_tone="bad" if banca_sat > 90 else "ok",
+                f"{num_small_boats} active bancas ({kpi['lightering_count']} lightered craft)",
+                status_text="Bottleneck" if banca_sat > 75 else "Normal",
+                status_tone="bad" if banca_sat > 75 else "ok",
                 accent="rose",
             ),
             unsafe_allow_html=True,
@@ -800,7 +860,7 @@ with tab1:
                 "Channel Traffic Density",
                 f"{kpi['channel_utilization'] * 100:.1f}",
                 "%",
-                f"Capacity: {channel_capacity} concurrent craft",
+                f"Capacity: {channel_capacity} craft · Chan wait {kpi['avg_channel_wait_time']:.2f}h",
                 accent="blue",
             ),
             unsafe_allow_html=True,
@@ -808,10 +868,10 @@ with tab1:
     with m8:
         st.markdown(
             render_card(
-                "Weekly Spoilage Penalty",
-                f"PHP {kpi['total_spoilage_loss_php'] / 1e6:.2f}M",
+                f"Delay Penalty ({sim_time_hours}h Window)",
+                f"PHP {kpi['total_economic_penalty_php'] / 1e6:.2f}M",
                 "",
-                "Estimated post-harvest quality loss",
+                f"Spoilage + Ice + Idle Diesel ({kpi['boats_completed']} boats)",
                 status_text="Loss",
                 status_tone="bad",
                 accent="rose",
@@ -835,6 +895,25 @@ with tab1:
             config=PLOTLY_CONFIG,
         )
 
+    st.markdown('<div class="section-heading">4. 24-Hour Diurnal Bulungan Arrival Surge vs. Tidal Depth &amp; Queue</div>', unsafe_allow_html=True)
+    hourly_prof = stats.compute_hourly_profile()
+    st.plotly_chart(
+        plot_interactive_diurnal_profile(hourly_prof, stats.state_trajectory),
+        use_container_width=True,
+        config=PLOTLY_CONFIG,
+    )
+
+    with st.expander("5. Inspect Run-Level Vessel Event Log (a_i, b_i, d_i, w_i, t_i)", expanded=False):
+        event_rows = stats.export_event_log(end_time=float(warmup_hours + sim_time_hours))
+        df_events = pd.DataFrame(event_rows)
+        st.dataframe(df_events.head(50), use_container_width=True, hide_index=True)
+        st.download_button(
+            label="Download Complete Vessel Event Log (.csv)",
+            data=df_events.to_csv(index=False),
+            file_name="mercedes_port_vessel_event_log.csv",
+            mime="text/csv",
+        )
+
     # Optional Collapsible 2D Schematic View (keeps page crisp and fast)
     with st.expander("View 2D Operational Schematic Canvas (Alternative View)", expanded=False):
         twin_html = generate_digital_twin_html(
@@ -852,28 +931,26 @@ with tab2:
     st.markdown(
         '<div class="context-strip">'
         '<strong>Research Proposal Compliance Matrix:</strong> '
-        'Verification status across all 14 approved University of Camarines Norte (UCN) specific research objectives.'
+        'Live verification metrics mapped across all 14 approved University of Camarines Norte (UCN) research objectives.'
         '</div>',
         unsafe_allow_html=True,
     )
 
-    st.progress(1.0, text="14 of 14 Specific Objectives Calibrated & Validated")
-
     obj_data = [
-        {"Phase": "Phase 1", "Objective": "Obj. 01", "Scope": "Traffic Patterns & Parameters", "Simulated Metric": f"λ = {arrival_rate:.2f} craft/hr, Service Mean = 1.0h", "Status": "COMPLIANT"},
-        {"Phase": "Phase 1", "Objective": "Obj. 02", "Scope": "Arrival, Service, Wait & Utilization", "Simulated Metric": f"Wait: {kpi['avg_wait_time']:.2f}h, Svc: {kpi['avg_service_time']:.2f}h, Berth: {berth_sat:.1f}%", "Status": "COMPLIANT"},
-        {"Phase": "Phase 2", "Objective": "Obj. 03", "Scope": "Dynamic DES Queueing Formulation", "Simulated Metric": "4-Tier Constrained Discrete-Event Network", "Status": "COMPLIANT"},
-        {"Phase": "Phase 2", "Objective": "Obj. 04", "Scope": "Stochastic Vessel Lifecycle Replication", "Simulated Metric": f"{kpi['boats_completed']} vessels replicated to clearance", "Status": "COMPLIANT"},
-        {"Phase": "Phase 3", "Objective": "Obj. 05", "Scope": "Bottleneck & Operational Delay Sources", "Simulated Metric": f"Banca Pool ({banca_sat:.1f}%) vs Channel ({kpi['channel_utilization'] * 100:.1f}%)", "Status": "COMPLIANT"},
-        {"Phase": "Phase 3", "Objective": "Obj. 06", "Scope": "Anchorage Waiting Time Analysis", "Simulated Metric": f"Mean: {kpi['avg_wait_time']:.2f}h (95% Student's t CI)", "Status": "COMPLIANT"},
-        {"Phase": "Phase 1", "Objective": "Obj. 07", "Scope": "Docking & Maneuver Durations", "Simulated Metric": "Triangular(0.20h, 0.35h, 0.60h) = 0.38h mean", "Status": "COMPLIANT"},
-        {"Phase": "Phase 1", "Objective": "Obj. 08", "Scope": "Cargo Processing & Banyera Discharge", "Simulated Metric": f"Mean Discharging Duration: {kpi['avg_service_time']:.2f} hrs", "Status": "COMPLIANT"},
-        {"Phase": "Phase 2", "Objective": "Obj. 09", "Scope": "Anchorage Queue Length Analysis", "Simulated Metric": f"Time-Weighted Queue Lq = {kpi['time_avg_anchorage_queue']:.2f} craft", "Status": "COMPLIANT"},
-        {"Phase": "Phase 2", "Objective": "Obj. 10", "Scope": "Resource Utilization Accounting", "Simulated Metric": f"Berth: {berth_sat:.1f}%, Banca: {banca_sat:.1f}%", "Status": "COMPLIANT"},
-        {"Phase": "Phase 4", "Objective": "Obj. 11", "Scope": "Scenario Turnaround & Wait Comparison", "Simulated Metric": "5 Comparative Policy Scenarios Evaluated", "Status": "COMPLIANT"},
-        {"Phase": "Phase 3", "Objective": "Obj. 12", "Scope": "Channel Traffic Density & Throughput", "Simulated Metric": f"Channel Saturation Index: {kpi['channel_utilization'] * 100:.1f}%", "Status": "COMPLIANT"},
-        {"Phase": "Phase 4", "Objective": "Obj. 13", "Scope": "Optimal Simulated Intervention", "Simulated Metric": "Integrated Master Modernization Plan", "Status": "COMPLIANT"},
-        {"Phase": "Phase 4", "Objective": "Obj. 14", "Scope": "Data-Driven Management Strategies", "Simulated Metric": "3-Tier Actionable Implementation Roadmap", "Status": "COMPLIANT"},
+        {"Phase": "Phase 1", "Objective": "Obj. 01", "Scope": "Traffic Patterns & Parameters", "Simulated Metric": f"λ₀ = {arrival_rate:.2f}/hr, {kpi['boats_arrived']} arrivals / {sim_time_hours}h", "Status": "MEASURED"},
+        {"Phase": "Phase 1", "Objective": "Obj. 02", "Scope": "Arrival, Service, Wait & Utilization", "Simulated Metric": f"Wq: {kpi['avg_wait_time']:.2f}h, Svc: {kpi['avg_service_time']:.2f}h, Berth: {berth_sat:.1f}%", "Status": "MEASURED"},
+        {"Phase": "Phase 2", "Objective": "Obj. 03", "Scope": "Dynamic DES Queueing Formulation", "Simulated Metric": "4-Tier Constrained Network + Eq. (4) Tidal Gate" if use_tidal_gate else "4-Tier Constrained Network", "Status": "VERIFIED"},
+        {"Phase": "Phase 2", "Objective": "Obj. 04", "Scope": "Stochastic Vessel Lifecycle Replication", "Simulated Metric": f"{kpi['boats_completed']} completed, {kpi['boats_in_system_end']} censored at horizon", "Status": "MEASURED"},
+        {"Phase": "Phase 3", "Objective": "Obj. 05", "Scope": "Bottleneck & Delay Attribution", "Simulated Metric": f"Tidal {kpi['avg_tidal_wait_time']:.2f}h · Queue {kpi['avg_resource_wait_time']:.2f}h · Banca {banca_sat:.1f}%", "Status": "DIAGNOSED"},
+        {"Phase": "Phase 3", "Objective": "Obj. 06", "Scope": "Anchorage Waiting Time Analysis", "Simulated Metric": f"Mean {kpi['avg_wait_time']:.2f}h · Median {kpi['median_wait_time']:.2f}h · P90 {kpi['p90_wait_time']:.2f}h", "Status": "MEASURED"},
+        {"Phase": "Phase 1", "Objective": "Obj. 07", "Scope": "Docking & Maneuver Durations", "Simulated Metric": f"Tri(0.20, 0.35, 0.60)h; Total Direct/Lighter Service = {kpi['avg_service_time']:.2f}h", "Status": "CALIBRATED"},
+        {"Phase": "Phase 1", "Objective": "Obj. 08", "Scope": "Cargo Processing & Banyera Discharge", "Simulated Metric": f"{kpi['total_banyeras_landed']:,} banyeras landed across {kpi['boats_completed']} craft", "Status": "MEASURED"},
+        {"Phase": "Phase 2", "Objective": "Obj. 09", "Scope": "Anchorage Queue Length Analysis", "Simulated Metric": f"Lq = {kpi['time_avg_anchorage_queue']:.2f} craft (Little's Law Δ = {kpi['littles_law_error_pct']:.2f}%)", "Status": "VERIFIED" if kpi["littles_law_error_pct"] < 5.0 else "MONITOR"},
+        {"Phase": "Phase 2", "Objective": "Obj. 10", "Scope": "Resource Utilization Accounting", "Simulated Metric": f"Berth {berth_sat:.1f}% · Banca {banca_sat:.1f}% · Channel {kpi['channel_utilization']*100:.1f}%", "Status": "MEASURED"},
+        {"Phase": "Phase 4", "Objective": "Obj. 11", "Scope": "Scenario Turnaround & Wait Comparison", "Simulated Metric": f"{len(st.session_state.get('scen_results', []))} scenarios evaluated via CRN", "Status": "EVALUATED" if "scen_results" in st.session_state else "READY"},
+        {"Phase": "Phase 3", "Objective": "Obj. 12", "Scope": "Channel Traffic Density & Throughput", "Simulated Metric": f"Channel {kpi['channel_utilization']*100:.1f}% · Throughput X = {kpi['throughput_per_hour']:.3f}/hr", "Status": "MEASURED"},
+        {"Phase": "Phase 4", "Objective": "Obj. 13", "Scope": "Optimal Simulated Intervention", "Simulated Metric": "Evaluated in Scenario Matrix Tab", "Status": "EVALUATED" if "scen_results" in st.session_state else "PENDING"},
+        {"Phase": "Phase 4", "Objective": "Obj. 14", "Scope": "Data-Driven Management Strategies", "Simulated Metric": "Evidence Pack + Cost-Benefit BCR Matrix", "Status": "ACTIVE"},
     ]
     st.dataframe(pd.DataFrame(obj_data), use_container_width=True, hide_index=True)
 
@@ -889,57 +966,84 @@ with tab3:
         unsafe_allow_html=True,
     )
 
-    col_scen_btn, _ = st.columns([1.4, 3.6])
+    col_scen_btn, col_scen_opt = st.columns([1.4, 3.6])
     with col_scen_btn:
         run_matrix_btn = st.button("Evaluate 5 Policy Scenarios", type="primary", use_container_width=True)
+    with col_scen_opt:
+        scen_mode = st.radio(
+            "Scenario Benchmark Set",
+            options=["Paper Architecture (13 Berths · 8 Bancas · >1.8m Tide Gate)", "Custom Sidebar Topology"],
+            index=0 if use_paper_preset else 1,
+            horizontal=True,
+            label_visibility="collapsed",
+        )
 
-    if run_matrix_btn or "scen_results" not in st.session_state:
+    scen_sig = (scen_mode, sim_sig, num_replications)
+    if run_matrix_btn or "scen_results" not in st.session_state or st.session_state.get("last_scen_sig") != scen_sig:
         with st.spinner("Simulating comparative scenarios across CRN replications..."):
-            base_p = {
-                "num_berths": num_berths,
-                "num_small_boats": num_small_boats,
-                "arrival_rate": arrival_rate,
-                "unload_time_mean": 1.0,
-                "small_boat_capacity": small_boat_capacity,
-                "load_time": 0.3,
-                "travel_time": 0.5,
-                "unload_time": 0.4,
-                "direct_dock_probability": direct_dock_probability,
-                "channel_capacity": channel_capacity,
-                "max_parallel_bancas": max_parallel_bancas,
-            }
-            scen_results = run_all_scenarios_for_ui(base_p, num_replications=num_replications, sim_time=float(sim_time_hours))
-            s_defs = get_default_scenario_definitions(base_p)
+            if "Paper Architecture" in scen_mode:
+                s_defs = get_paper_benchmark_scenario_definitions(base_arrival_rate=arrival_rate)
+                base_p = s_defs[0]
+                scen_results = run_paper_benchmark_suite(
+                    num_replications=num_replications,
+                    sim_time=float(sim_time_hours),
+                    warmup_time=float(warmup_hours),
+                    base_arrival_rate=arrival_rate,
+                )
+            else:
+                base_p = {
+                    "num_berths": num_berths,
+                    "num_small_boats": num_small_boats,
+                    "arrival_rate": arrival_rate,
+                    "unload_time_mean": 1.0,
+                    "small_boat_capacity": small_boat_capacity,
+                    "load_time": 0.30,
+                    "travel_time": 0.50,
+                    "unload_time": 0.40,
+                    "direct_dock_probability": direct_dock_probability,
+                    "channel_capacity": channel_capacity,
+                    "max_parallel_bancas": max_parallel_bancas,
+                    "channel_transit_time": 0.25,
+                    "use_tidal_gate": use_tidal_gate,
+                }
+                s_defs = get_default_scenario_definitions(base_p)
+                scen_results = run_all_scenarios_for_ui(
+                    base_p, num_replications=num_replications,
+                    sim_time=float(sim_time_hours), warmup_time=float(warmup_hours),
+                )
             cb = analyze_scenarios(scen_results[0], base_p, scen_results, s_defs)
             st.session_state["scen_results"] = scen_results
+            st.session_state["scen_base_p"] = base_p
             st.session_state["cb_results"] = cb
+            st.session_state["last_scen_sig"] = scen_sig
 
     scen_results = st.session_state["scen_results"]
     cb = st.session_state["cb_results"]
 
     baseline_w = scen_results[0]["avg_wait"]
-    master_w = next((r["avg_wait"] for r in scen_results if "Master" in r["name"]), baseline_w)
+    master_r = next((r for r in scen_results if "Master" in r["name"]), scen_results[-1])
+    master_w = master_r["avg_wait"]
     master_red = ((baseline_w - master_w) / max(baseline_w, 1e-4)) * 100
-    master_cb = next((c for c in cb if "Master" in c["name"]), cb[-1])
+    best_cb = max(cb, key=lambda c: c["net_weekly_benefit_php"])
 
     st.markdown(
         f'<div class="roi-panel">'
-        f'<div class="roi-kicker">Executive Briefing &middot; Optimal Modernization Strategy (Master Plan)</div>'
+        f'<div class="roi-kicker">Executive Briefing &middot; {best_cb["name"]} (Top Economic Surplus · {num_replications} CRN Replications)</div>'
         f'<div class="roi-grid">'
         f'<div class="roi-item">'
-        f'<div class="roi-label">Queuing Delay Reduction</div>'
+        f'<div class="roi-label">Max Wait Reduction (Master)</div>'
         f'<div class="roi-val">{master_red:.1f}%</div>'
         f'<div class="roi-sub">Mean wait drops from {baseline_w:.2f}h to {master_w:.2f}h</div>'
         f'</div>'
         f'<div class="roi-item">'
         f'<div class="roi-label">Annualized Net Benefit</div>'
-        f'<div class="roi-val">+PHP {master_cb["net_weekly_benefit_php"] * 52 / 1e6:,.1f}M / yr</div>'
-        f'<div class="roi-sub">Projected regional fisheries value preserved</div>'
+        f'<div class="roi-val">+PHP {best_cb["net_weekly_benefit_php"] * 52 / 1e6:,.1f}M / yr</div>'
+        f'<div class="roi-sub">168h weekly savings extrapolated (52 wks)</div>'
         f'</div>'
         f'<div class="roi-item">'
         f'<div class="roi-label">Benefit-Cost Ratio (BCR)</div>'
-        f'<div class="roi-val">{master_cb["benefit_cost_ratio"]:.1f}x</div>'
-        f'<div class="roi-sub">Estimated capital payback ~2.4 months</div>'
+        f'<div class="roi-val">{best_cb["benefit_cost_ratio"]:.1f}x</div>'
+        f'<div class="roi-sub">CAPEX Payback: {best_cb["payback_months"]:.2f} months</div>'
         f'</div>'
         f'</div>'
         f'</div>',
@@ -950,38 +1054,68 @@ with tab3:
     with c_ch1:
         st.plotly_chart(plot_interactive_scenario_comparison(scen_results), use_container_width=True, config=PLOTLY_CONFIG)
     with c_ch2:
-        st.plotly_chart(plot_interactive_economics_comparison(cb), use_container_width=True, config=PLOTLY_CONFIG)
+        st.plotly_chart(plot_interactive_delay_attribution(scen_results), use_container_width=True, config=PLOTLY_CONFIG)
 
-    st.markdown('<div class="section-heading">Operational Performance Matrix (95% CI)</div>', unsafe_allow_html=True)
+    st.plotly_chart(plot_interactive_economics_comparison(cb), use_container_width=True, config=PLOTLY_CONFIG)
+
+    st.markdown('<div class="section-heading">Operational Performance Matrix (Mean &plusmn; 95% CI, SD, P90, Lq, Throughput X)</div>', unsafe_allow_html=True)
     table_rows = []
     for r in scen_results:
         wait_red = ((baseline_w - r["avg_wait"]) / max(baseline_w, 1e-4)) * 100
         table_rows.append({
             "Scenario": r["name"],
-            "Avg Wait (hrs)": f"{r['avg_wait']:.2f} ± {r['ci_wait_half_width']:.2f}",
-            "Turnaround (hrs)": f"{r['avg_total']:.2f}",
-            "Weekly Vessels": f"{r['avg_completed']:.1f}",
-            "Delay Delta": f"{wait_red:+.1f}%" if r["name"] != scen_results[0]["name"] else "Baseline",
-            "Berth Util": f"{r['berth_utilization'] * 100:.1f}%",
-            "Banca Util": f"{r['banca_utilization'] * 100:.1f}%",
-            "Channel Util": f"{r['channel_utilization'] * 100:.1f}%",
+            "Wait Wq (hrs)": f"{r['avg_wait']:.2f} ± {r['ci_wait_half_width']:.2f}",
+            "SD (s_k)": f"{r.get('sd_wait', 0.0):.2f}h",
+            "P90 Wait": f"{r.get('avg_p90_wait', 0.0):.2f}h",
+            "Turnaround": f"{r['avg_total']:.2f}h",
+            "Queue Lq": f"{r.get('avg_queue_lq', 0.0):.2f}",
+            "Throughput X": f"{r.get('throughput_per_hour', 0.0):.3f}/h",
+            "Censored": f"{r.get('avg_censored_end', 0.0):.1f}",
+            "Wait Delta": f"{wait_red:+.1f}%" if r["name"] != scen_results[0]["name"] else "Baseline",
+            "Berth %": f"{r['berth_utilization'] * 100:.1f}%",
+            "Banca %": f"{r['banca_utilization'] * 100:.1f}%",
         })
-    st.dataframe(pd.DataFrame(table_rows), use_container_width=True, hide_index=True)
+    df_scen_matrix = pd.DataFrame(table_rows)
+    st.dataframe(df_scen_matrix, use_container_width=True, hide_index=True)
 
-    st.markdown('<div class="section-heading">Post-Harvest Catch Valuation &amp; Cost-Benefit Analysis (PHP)</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-heading">Post-Harvest Catch Valuation &amp; Cost-Benefit Analysis (168h Accounting Week, PHP)</div>', unsafe_allow_html=True)
     cb_rows = [
         {
             "Scenario": c["name"],
-            "Weekly Delay Loss": f"PHP {c['weekly_delay_loss_php']:,.0f}",
-            "Gross Savings": f"PHP {c['gross_weekly_savings_php']:,.0f}",
-            "Implementation Cost": f"PHP {c['incremental_weekly_cost_php']:,.0f}",
-            "Net Benefit": f"PHP {c['net_weekly_benefit_php']:,.0f}",
+            "Delay Loss (PHP/wk)": f"PHP {c['weekly_delay_loss_php']:,.0f}",
+            "Gross Savings (PHP/wk)": f"PHP {c['gross_weekly_savings_php']:,.0f}",
+            "Amortized + Ops Cost": f"PHP {c['incremental_weekly_cost_php']:,.0f}",
+            "Net Benefit (PHP/wk)": f"PHP {c['net_weekly_benefit_php']:,.0f}",
             "BCR": f"{c['benefit_cost_ratio']:.2f}",
-            "Feasibility": "VIABLE" if c["is_economically_viable"] else "SECONDARY BOTTLENECK",
+            "Payback": (
+                f"{c['payback_months']:.1f} mo" if c["payback_months"] > 0
+                else ("N/A" if c["incremental_weekly_cost_php"] == 0 else ("< 1 wk" if c["net_weekly_benefit_php"] > 0 else "Not Viable"))
+            ),
+            "Feasibility": "VIABLE" if c["is_economically_viable"] else ("BASELINE" if c["gross_weekly_savings_php"] == 0 and c["incremental_weekly_cost_php"] == 0 else "NOT COST-EFFECTIVE"),
         }
         for c in cb
     ]
     st.dataframe(pd.DataFrame(cb_rows), use_container_width=True, hide_index=True)
+
+    with st.expander("Demand Tipping-Point Sensitivity Sweep (Arrival Rate λ₀ Stress Test)", expanded=False):
+        if st.button("Run λ₀ Tipping-Point Sweep (0.20 to 0.70/hr)"):
+            st.session_state["sweep_rows"] = run_sensitivity_sweep(
+                st.session_state.get("scen_base_p", base_p),
+                param_name="arrival_rate",
+                values=[0.20, 0.30, 0.38, 0.45, 0.52, 0.60, 0.70],
+                num_replications=5,
+                sim_time=float(sim_time_hours),
+                warmup_time=float(warmup_hours),
+            )
+        if "sweep_rows" in st.session_state:
+            st.plotly_chart(
+                plot_interactive_sensitivity_tipping_point(st.session_state["sweep_rows"]),
+                use_container_width=True,
+                config=PLOTLY_CONFIG,
+            )
+            st.dataframe(pd.DataFrame(st.session_state["sweep_rows"]), use_container_width=True, hide_index=True)
+        else:
+            st.caption("Click the button above to sweep arrival demand and plot the exponential congestion knee.")
 
     st.markdown('<div class="section-heading">Post-Harvest Catch Degradation Explorer</div>', unsafe_allow_html=True)
     c1, c2, c3 = st.columns(3)
@@ -1071,9 +1205,15 @@ with tab5:
     )
 
     verif = run_deterministic_verification()
-    val = validate_against_field_observations(stats.compute_summary_kpis())
+    val_payload = {
+        "avg_wait": kpi["avg_wait_time"],
+        "avg_service": kpi["avg_service_time"],
+        "raw_waits": stats.wait_times,
+        "raw_services": stats.service_times,
+    }
+    val = validate_against_field_observations(val_payload)
 
-    c_v1, c_v2 = st.columns(2)
+    c_v1, c_v2, c_v3 = st.columns(3)
     with c_v1:
         st.markdown(
             render_card(
@@ -1088,24 +1228,55 @@ with tab5:
             unsafe_allow_html=True,
         )
     with c_v2:
+        t_svc = val.get("t_test_service", {})
         st.markdown(
             render_card(
-                "Empirical Field Log Validation",
-                f"{val.get('empirical_mean_wait', 'N/A')}",
-                "hrs",
-                str(val.get("conclusion", "")),
+                "Welch's t-Test vs Field Log",
+                f"p={t_svc.get('p_value', 0.0):.3f}",
+                "",
+                f"Field Wait: {val.get('empirical_mean_wait', 'N/A')}h · Svc: {val.get('empirical_mean_service', 'N/A')}h (n={val.get('sample_size_empirical', 0)})",
                 status_text=str(val["status"]),
-                status_tone="info",
+                status_tone="ok" if val.get("is_statistically_valid") else "info",
                 accent="blue",
             ),
             unsafe_allow_html=True,
         )
+    with c_v3:
+        st.markdown(
+            render_card(
+                "Model Error MAE (Eq. 18)",
+                f"{val.get('mae_overall', 0.0):.3f}",
+                "hrs",
+                f"RMSE: {val.get('rmse_overall', 0.0):.3f}h · {val.get('conclusion', '')}",
+                status_text="COMPUTED",
+                status_tone="info",
+                accent="purple",
+            ),
+            unsafe_allow_html=True,
+        )
 
-    st.markdown('<div class="section-heading">Academic Publications &amp; Deliverables</div>', unsafe_allow_html=True)
-    dl_col1, dl_col2 = st.columns(2)
+    st.markdown('<div class="section-heading">Academic Publications &amp; Paper Evidence Deliverables</div>', unsafe_allow_html=True)
+    dl_col1, dl_col2, dl_col3 = st.columns(3)
+
+    evidence_path = "outputs/reports/PAPER_EVIDENCE_PACK.md"
+    with dl_col1:
+        if os.path.exists(evidence_path):
+            with open(evidence_path, "r", encoding="utf-8") as f_ev:
+                ev_text = f_ev.read()
+            st.download_button(
+                label="Download IEEE Paper Evidence Pack (.md)",
+                data=ev_text,
+                file_name="Mercedes_Port_Paper_Evidence_Pack.md",
+                mime="text/markdown",
+                type="primary",
+                use_container_width=True,
+            )
+            st.caption("Complete CRN tables, Eq. (1)–(19) metrics, SD, 95% CI, delay attribution, & seeds.")
+        else:
+            st.info("Run `python run_simulation.py` to compile `PAPER_EVIDENCE_PACK.md`.")
 
     paper_path = "paper/mercedes_fish_port_research_paper.md"
-    with dl_col1:
+    with dl_col2:
         if os.path.exists(paper_path):
             with open(paper_path, "r", encoding="utf-8") as f_paper:
                 paper_text = f_paper.read()
@@ -1114,15 +1285,14 @@ with tab5:
                 data=paper_text,
                 file_name="Mercedes_Fish_Port_Research_Paper.md",
                 mime="text/markdown",
-                type="primary",
                 use_container_width=True,
             )
-            st.caption("Complete IMRaD manuscript with mathematical formulations, 14 UCN objectives, and references.")
+            st.caption("Complete IMRaD manuscript with mathematical formulations and 14 UCN objectives.")
         else:
             st.info("Academic paper artifact (`paper/mercedes_fish_port_research_paper.md`) not yet generated.")
 
     report_file = "outputs/reports/simulation_terminal_report.md"
-    with dl_col2:
+    with dl_col3:
         if os.path.exists(report_file):
             with open(report_file, "r", encoding="utf-8") as f_rep:
                 report_text = f_rep.read()
@@ -1133,6 +1303,6 @@ with tab5:
                 mime="text/markdown",
                 use_container_width=True,
             )
-            st.caption("Concise executive summary formatted for panel review.")
+            st.caption("Executive summary, V&V test certification, and policy ROI table.")
         else:
             st.info("Terminal summary artifact (`outputs/reports/simulation_terminal_report.md`) not yet compiled.")

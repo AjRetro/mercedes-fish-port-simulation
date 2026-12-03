@@ -17,9 +17,10 @@ from src.prng import LehmerLCG, CRNStreamManager, VariateSampler
 from src.entities import MediumBoat, ShuttleBanca
 from src.resources import MercedesPort
 from src.stats import StatsCollector, compute_confidence_interval
-from src.validation import run_deterministic_verification
+from src.validation import run_deterministic_verification, validate_against_field_observations
 from src.cost_benefit import calculate_vessel_economic_loss, estimate_scenario_incremental_cost
-from src.model import run_simulation, calculate_nhpp_intensity
+from src.model import run_simulation, calculate_nhpp_intensity, compute_tidal_depth, next_tidal_clearance_delay
+from src.scenarios import run_paper_benchmark_suite
 from src.port_3d_engine import generate_3d_digital_twin_html
 
 
@@ -85,6 +86,26 @@ class TestModelSimulation(unittest.TestCase):
         self.assertGreater(kpi["boats_arrived"], 0)
         self.assertGreaterEqual(kpi["boats_completed"], 0)
 
+    def test_tidal_gate_warmup_and_event_log(self):
+        """Verify Eq. (4) tidal depth gate, warm-up truncation, event logs, and MAE validation."""
+        self.assertAlmostEqual(compute_tidal_depth(6.0, dredged_channel=False), 2.10, places=2)
+        self.assertAlmostEqual(compute_tidal_depth(12.0, dredged_channel=False), 0.60, places=2)
+        self.assertIsNone(next_tidal_clearance_delay(12.0, draft_m=1.95, u_min=0.30, dredged_channel=False))
+        self.assertEqual(next_tidal_clearance_delay(12.0, draft_m=1.95, u_min=0.30, dredged_channel=True), 0.0)
+
+        stats = run_simulation(
+            sim_time=48.0, warmup_time=12.0, num_berths=13, num_small_boats=8,
+            use_tidal_gate=True, arrival_rate=0.45, quiet=True
+        )
+        kpi = stats.compute_summary_kpis()
+        log_rows = stats.export_event_log(end_time=60.0)
+        self.assertEqual(len(log_rows), kpi["boats_completed"] + kpi["boats_in_system_end"])
+        self.assertEqual(len(stats.compute_hourly_profile()), 24)
+        self.assertIn("mae_overall", validate_against_field_observations({
+            "avg_wait": kpi["avg_wait_time"], "avg_service": kpi["avg_service_time"],
+            "raw_waits": stats.wait_times, "raw_services": stats.service_times,
+        }))
+
 
 class Test3DDigitalTwinEngine(unittest.TestCase):
     def test_generate_3d_digital_twin_html(self):
@@ -101,7 +122,8 @@ class Test3DDigitalTwinEngine(unittest.TestCase):
         self.assertIn("tt-vessel-timer", html)
         # Check key simulation algorithms
         self.assertIn("rollCatchLoad", html)
-        self.assertIn("resolveHullCollision", html)
+        self.assertIn("updateVesselKinematics", html)
+        self.assertIn("applyBoundaryClamps", html)
         self.assertIn("AT_SEA_FISHING", html)
         self.assertIn("BANCA_LANDING_SPOTS", html)
         self.assertIn("computeTide", html)
