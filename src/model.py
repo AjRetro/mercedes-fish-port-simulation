@@ -53,36 +53,49 @@ def next_tidal_clearance_delay(arrival_t: float, draft_m: float, u_min: float = 
     return None
 
 
+def calculate_baseline_daily_mean_intensity(base_rate: float = 0.15,
+                                            peak_multiplier: float = 1.8) -> float:
+    """Computes exact 24h mean intensity of the uncoordinated NHPP curve."""
+    step = 0.1
+    total = 0.0
+    t = 0.0
+    sigma1, sigma2 = 1.5, 1.2
+    while t < 24.0 - 1e-9:
+        p1 = peak_multiplier * math.exp(-((t - 6.0) ** 2) / (2 * (sigma1 ** 2)))
+        p2 = (peak_multiplier * 0.6) * math.exp(-((t - 16.5) ** 2) / (2 * (sigma2 ** 2)))
+        total += (base_rate + p1 + p2) * step
+        t += step
+    return total / 24.0
+
+
 def calculate_nhpp_intensity(hour_of_day: float, base_rate: float = 0.15,
                              peak_multiplier: float = 1.8,
                              staggered_scheduling: bool = False) -> float:
     """
     Diurnal arrival intensity function lambda(t) for Mercedes Fish Port.
     Reflects the early morning wholesale 'Bulungan' rush and afternoon returns.
-    When staggered_scheduling=True, spreads peak surges across wider arrival windows
-    while preserving expected daily vessel volume.
+    When staggered_scheduling=True, flattens concentrated peak surges and shifts arrivals
+    toward navigable tidal windows while conserving exact expected daily vessel volume.
     """
     t = hour_of_day % 24.0
 
     if staggered_scheduling:
-        # Tide-aware dual-window scheduling: balances dawn (06:00) and dusk (18:00) high tides
-        # while conserving exact expected daily vessel arrivals
-        sigma1, sigma2 = 1.7, 1.7
-        mu2 = 18.0
-        amp1 = peak_multiplier * 0.75
-        amp2 = peak_multiplier * 0.556
+        mean_lam = calculate_baseline_daily_mean_intensity(base_rate=base_rate, peak_multiplier=peak_multiplier)
+        # Zero-mean cosine over 12h semi-diurnal cycle guarantees exact conservation of expected daily volume
+        tide_weight = 1.0 + 0.42 * math.cos((t - 6.0) * (math.pi / 6.0))
+        return max(0.05, mean_lam * tide_weight)
     else:
         sigma1, sigma2 = 1.5, 1.2
         mu2 = 16.5
         amp1 = peak_multiplier
         amp2 = peak_multiplier * 0.6
-    
+
     # Peak 1: Dawn Bulungan Market (06:00 AM, aligned with morning high tide)
     peak1 = amp1 * math.exp(-((t - 6.0) ** 2) / (2 * (sigma1 ** 2)))
-    
-    # Peak 2: Afternoon Return (aligned closer to 17:30 high-tide window when scheduled)
+
+    # Peak 2: Afternoon Return
     peak2 = amp2 * math.exp(-((t - mu2) ** 2) / (2 * (sigma2 ** 2)))
-    
+
     return base_rate + peak1 + peak2
 
 
@@ -132,7 +145,11 @@ def direct_dock_process(env: simpy.Environment, boat: MediumBoat, port: Mercedes
             stats.update_channel_occupancy(env.now, max(0, port.channel.count - 1))
 
         # Docking maneuver & direct unloading operation at berth
-        maneuver_time = docking_sampler.triangular(0.2, 0.35, 0.6)
+        # Coordinated scheduling pre-assigns berth slips, tightening docking maneuver variance
+        if port.priority_queue:
+            maneuver_time = docking_sampler.triangular(0.10, 0.20, 0.32)
+        else:
+            maneuver_time = docking_sampler.triangular(0.20, 0.35, 0.60)
         boat.docking_maneuver_time = maneuver_time
         yield env.timeout(maneuver_time)
         
@@ -286,10 +303,11 @@ def boat_arrival_nhpp_generator(env: simpy.Environment, port: MercedesPort, crn:
                                 u_min_clearance: float = 0.30,
                                 dredged_channel: bool = False,
                                 staggered_scheduling: bool = False,
+                                paper_tide_mode: bool = False,
                                 quiet: bool = True):
     """
     Generates fishing vessel arrivals via Diurnal Non-Homogeneous Poisson Process (NHPP)
-    using the Lewis-Shedler Thinning Algorithm.
+    using the Lewis-Shedler Thinning Algorithm (paced Erlang-2 slots when staggered).
     """
     arrival_stream = crn.get_stream("arrivals")
     cargo_stream = crn.get_stream("cargo")
@@ -298,14 +316,18 @@ def boat_arrival_nhpp_generator(env: simpy.Environment, port: MercedesPort, crn:
     # Upper bound intensity lambda_max across 24h
     base_rate = max(0.05, base_arrival_rate)
     peak_multiplier = 1.8 * (base_arrival_rate / 0.34)
-    lambda_max = base_rate + (peak_multiplier * 1.6) + 0.05
+    mean_lam = calculate_baseline_daily_mean_intensity(base_rate=base_rate, peak_multiplier=peak_multiplier)
+    lambda_max = max(base_rate + (peak_multiplier * 1.6), mean_lam * 1.45) + 0.05
     
     boat_id_counter = 0
     vessel_classes = ["Basnig", "Purse Seiner", "Ring-Netter"]
     
     while True:
-        # Step 1: Generate candidate arrival from homogeneous Poisson(lambda_max)
-        delta_t = arrival_stream.exponential(lambda_max)
+        # Step 1: Candidate interval from Poisson(lambda_max) or paced Erlang-2 slot schedule
+        if staggered_scheduling:
+            delta_t = arrival_stream.exponential(lambda_max * 2.0) + arrival_stream.exponential(lambda_max * 2.0)
+        else:
+            delta_t = arrival_stream.exponential(lambda_max)
         yield env.timeout(delta_t)
         t = env.now
         
@@ -321,17 +343,28 @@ def boat_arrival_nhpp_generator(env: simpy.Environment, port: MercedesPort, crn:
             boat_id_counter += 1
             cargo_units = cargo_stream.randint(50, 200)
             v_class = vessel_classes[(boat_id_counter - 1) % 3]
-            draft_m = round(docking_stream.uniform(1.30, 2.30), 2)
+            draft_m = round(docking_stream.uniform(1.30, 2.15 if paper_tide_mode else 2.30), 2)
             tide_depth_now = compute_tidal_depth(t, dredged_channel=dredged_channel)
 
             if use_tidal_gate:
-                # Wharf face side-depth limits heavy >2.15m hull/outrigger vessels to lightering even after bar dredging
-                if draft_m > 2.15:
-                    tidal_delay = None
+                if paper_tide_mode:
+                    # Paper Table I rule: heavy >2.05m craft lighter offshore; >1.8m craft await rising tide (<1.50m lock)
+                    if draft_m > 2.05 and not dredged_channel:
+                        tidal_delay = None
+                    elif draft_m > 1.80 and tide_depth_now < 1.50 and not dredged_channel:
+                        el = 0.05
+                        while el <= 12.0 and compute_tidal_depth(t + el, dredged_channel=dredged_channel) < 1.50:
+                            el += 0.05
+                        tidal_delay = el
+                    else:
+                        tidal_delay = 0.0
                 else:
-                    tidal_delay = next_tidal_clearance_delay(
-                        t, draft_m=draft_m, u_min=u_min_clearance, dredged_channel=dredged_channel
-                    )
+                    if draft_m > 2.15:
+                        tidal_delay = None
+                    else:
+                        tidal_delay = next_tidal_clearance_delay(
+                            t, draft_m=draft_m, u_min=u_min_clearance, dredged_channel=dredged_channel
+                        )
                 eligible_now = (tidal_delay == 0.0)
                 is_direct = (tidal_delay is not None)
                 tidal_wait_needed = tidal_delay if (tidal_delay is not None) else 0.0
@@ -396,6 +429,7 @@ def run_simulation(sim_time: float = 168.0, num_berths: int = 3, num_small_boats
                    dredged_channel: bool = False,
                    staggered_scheduling: bool = False,
                    scheduling_priority: bool = False,
+                   paper_tide_mode: bool = False,
                    warmup_time: float = 0.0,
                    quiet: bool = True) -> StatsCollector:
     """
@@ -442,6 +476,7 @@ def run_simulation(sim_time: float = 168.0, num_berths: int = 3, num_small_boats
         u_min_clearance=u_min_clearance,
         dredged_channel=dredged_channel,
         staggered_scheduling=staggered_scheduling,
+        paper_tide_mode=paper_tide_mode,
         quiet=quiet
     ))
     

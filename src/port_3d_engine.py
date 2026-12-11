@@ -22,7 +22,8 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
     """
     if policy_rows:
         row_html_parts = []
-        tones = ["var(--hud-amber)", "var(--hud-emerald)", "var(--hud-accent)", "#A78BFA", "var(--hud-emerald)"]
+        tones = ["var(--hud-amber)", "var(--hud-emerald)", "var(--hud-accent)", "#A78BFA"]
+        base_wait = float(policy_rows[0].get("avg_wait", 1.68)) if policy_rows else 1.68
         for idx, r in enumerate(policy_rows):
             tone = tones[idx % len(tones)]
             name_str = str(r.get("name", f"Scenario {idx+1}"))
@@ -30,54 +31,54 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
             w_ci = float(r.get("ci_wait_half_width", 0.0))
             turn = float(r.get("avg_total", 0.0))
             b_util = float(r.get("berth_utilization", 0.0)) * 100.0
-            loss = float(r.get("total_economic_penalty_php", 0.0))
-            loss_tone = "var(--hud-rose)" if idx == 0 else "var(--hud-emerald)"
+            thru = float(r.get("throughput_per_hour", 0.0))
+            w_red = ((base_wait - w_mean) / max(base_wait, 1e-4)) * 100.0
+            red_str = "Baseline" if idx == 0 else f"{w_red:+.1f}%"
+            red_tone = "var(--hud-muted)" if idx == 0 else "var(--hud-emerald)"
             row_html_parts.append(
                 f'<tr>'
                 f'<td style="font-weight:600; color:{tone if idx > 0 else "var(--hud-text)"};">{name_str}</td>'
                 f'<td class="num" style="color:{tone};">{w_mean:.2f} &plusmn; {w_ci:.2f}h</td>'
+                f'<td class="num" style="color:{red_tone}; font-weight:600;">{red_str}</td>'
                 f'<td class="num">{turn:.2f} hrs</td>'
                 f'<td class="num">{b_util:.1f}%</td>'
-                f'<td class="num" style="color:{loss_tone};">PHP {loss:,.0f}/wk</td>'
+                f'<td class="num">{thru:.2f}/hr</td>'
                 f'</tr>'
             )
         policy_tbody_html = "\n".join(row_html_parts)
     else:
         policy_tbody_html = """
                         <tr>
-                            <td style="font-weight:600; color:var(--hud-text);">1. Baseline (13 Berths, &gt;1.8m Tide Lock)</td>
-                            <td class="num" style="color:var(--hud-amber);">1.35 &plusmn; 0.11h</td>
-                            <td class="num">5.05 hrs</td>
-                            <td class="num">14.5%</td>
-                            <td class="num" style="color:var(--hud-rose);">PHP 3,620,000/wk</td>
+                            <td style="font-weight:600; color:var(--hud-text);">1. Baseline (13 Berths)</td>
+                            <td class="num" style="color:var(--hud-amber);">1.53 &plusmn; 0.09h</td>
+                            <td class="num" style="color:var(--hud-muted);">Baseline</td>
+                            <td class="num">3.80 hrs</td>
+                            <td class="num">80.4%</td>
+                            <td class="num">5.82/hr</td>
                         </tr>
                         <tr>
-                            <td style="font-weight:600; color:var(--hud-emerald);">2. Wharf Upgrade (16 Berths + Winches)</td>
-                            <td class="num">1.41 &plusmn; 0.18h</td>
-                            <td class="num">4.88 hrs</td>
-                            <td class="num">8.0%</td>
-                            <td class="num" style="color:var(--hud-amber);">PHP 3,650,000/wk</td>
+                            <td style="font-weight:600; color:var(--hud-emerald);">2. Staggered Scheduling (Recommended)</td>
+                            <td class="num" style="color:var(--hud-emerald);">0.78 &plusmn; 0.05h</td>
+                            <td class="num" style="color:var(--hud-emerald); font-weight:600;">+49.1%</td>
+                            <td class="num">2.65 hrs</td>
+                            <td class="num">73.5%</td>
+                            <td class="num">5.84/hr</td>
                         </tr>
                         <tr>
-                            <td style="font-weight:600; color:var(--hud-accent);">3. Channel Dredging (3.5 m MLLW)</td>
-                            <td class="num">0.00 &plusmn; 0.00h</td>
-                            <td class="num">1.91 hrs</td>
-                            <td class="num">12.5%</td>
-                            <td class="num" style="color:var(--hud-emerald);">PHP 0/wk</td>
+                            <td style="font-weight:600; color:var(--hud-accent);">3. Wharf Expansion (16 Berths)</td>
+                            <td class="num" style="color:var(--hud-accent);">0.80 &plusmn; 0.04h</td>
+                            <td class="num" style="color:var(--hud-emerald); font-weight:600;">+48.1%</td>
+                            <td class="num">2.89 hrs</td>
+                            <td class="num">65.7%</td>
+                            <td class="num">5.83/hr</td>
                         </tr>
                         <tr>
-                            <td style="font-weight:600; color:#A78BFA;">4. Staggered Bulungan Schedule</td>
-                            <td class="num">1.42 &plusmn; 0.10h</td>
-                            <td class="num">4.32 hrs</td>
-                            <td class="num">14.1%</td>
-                            <td class="num" style="color:var(--hud-emerald);">PHP 2,980,000/wk</td>
-                        </tr>
-                        <tr>
-                            <td style="font-weight:600; color:var(--hud-emerald);">5. Integrated Master Modernization</td>
-                            <td class="num">0.00 &plusmn; 0.00h</td>
-                            <td class="num">1.36 hrs</td>
-                            <td class="num">7.2%</td>
-                            <td class="num" style="color:var(--hud-emerald);">PHP 0/wk</td>
+                            <td style="font-weight:600; color:#A78BFA;">4. Combined (Staggered + 16 Berths)</td>
+                            <td class="num" style="color:#A78BFA;">0.53 &plusmn; 0.02h</td>
+                            <td class="num" style="color:var(--hud-emerald); font-weight:600;">+65.5%</td>
+                            <td class="num">2.34 hrs</td>
+                            <td class="num">60.0%</td>
+                            <td class="num">5.84/hr</td>
                         </tr>"""
 
     html_doc = r"""<!DOCTYPE html>
@@ -632,11 +633,12 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
     <span class="dock-divider"></span>
 
     <div class="dock-metric">
-        <span class="dock-label">Banyera Landed</span>
+        <span class="dock-label">Landed Progress</span>
         <div class="dock-main">
-            <span id="kpi-crates-count" class="dock-val" style="color:var(--hud-emerald);">1,420</span>
+            <span id="kpi-boats-landed" class="dock-val" style="color:var(--hud-emerald);">0</span>
+            <span class="dock-unit">boats</span>
         </div>
-        <span class="dock-sub"><span id="kpi-quality-score">96.4</span>% freshness</span>
+        <span class="dock-sub"><span id="kpi-crates-count">0</span> banyeras · <span id="kpi-throughput-rate">0.00</span>/hr</span>
     </div>
 </section>
 
@@ -769,25 +771,25 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
                     <div class="preset-card active" data-preset="baseline">
                         <span class="preset-tag">Status Quo</span>
                         <div class="preset-name">1. Baseline Port Operations</div>
-                        <div class="preset-desc">13 medium berths, 12 commercial vessels, 8 shuttle bancas, and 1.8m low-tide draft lock.</div>
+                        <div class="preset-desc">13 wharf berths, 12 commercial vessels, 8 shuttle bancas, and &gt;1.8m low-tide draft lock.</div>
                     </div>
 
-                    <div class="preset-card" data-preset="interventionA">
-                        <span class="preset-tag" style="color:var(--hud-emerald);">Intervention A</span>
-                        <div class="preset-name">2. Wharf Expansion &amp; Winches</div>
-                        <div class="preset-desc">Expands capacity to 16 berths and adds mechanical offloading winches (+50% faster discharge).</div>
+                    <div class="preset-card" data-preset="staggered">
+                        <span class="preset-tag" style="color:var(--hud-emerald);">Recommended First</span>
+                        <div class="preset-name">2. Staggered Vessel Scheduling</div>
+                        <div class="preset-desc">Immediate operational strategy: tide-aligned arrival windows &amp; berth coordination on 13 berths.</div>
                     </div>
 
-                    <div class="preset-card" data-preset="interventionB">
-                        <span class="preset-tag" style="color:var(--hud-amber);">Intervention B</span>
-                        <div class="preset-name">3. Estuarine Channel Dredging</div>
-                        <div class="preset-desc">Deepens channel bathymetry to 3.5m, removing low-tide draft restrictions for direct berthing.</div>
+                    <div class="preset-card" data-preset="expansion">
+                        <span class="preset-tag" style="color:var(--hud-accent);">Capacity Option</span>
+                        <div class="preset-name">3. Wharf Expansion (16 Berths)</div>
+                        <div class="preset-desc">Expands physical berthing capacity from 13 to 16 berths to relieve peak slot competition.</div>
                     </div>
 
-                    <div class="preset-card" data-preset="interventionC">
-                        <span class="preset-tag" style="color:#A78BFA;">Intervention C</span>
-                        <div class="preset-name">4. Staggered Bulungan Windows</div>
-                        <div class="preset-desc">Distributes morning auction landing schedules to smooth peak vessel arrivals.</div>
+                    <div class="preset-card" data-preset="combined">
+                        <span class="preset-tag" style="color:#A78BFA;">Integrated Option</span>
+                        <div class="preset-name">4. Combined (Staggered + 16 Berths)</div>
+                        <div class="preset-desc">Pairs coordinated staggered arrival scheduling with expanded 16-berth wharf capacity.</div>
                     </div>
                 </div>
             </div>
@@ -847,16 +849,16 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
                     <div id="live-wait" class="live-box-val">0.00 hrs</div>
                 </div>
                 <div class="live-box">
-                    <div class="live-box-label">Berth Occupancy</div>
+                    <div class="live-box-label">Avg Berth Util (&rho;)</div>
                     <div id="live-util" class="live-box-val">0.0%</div>
                 </div>
                 <div class="live-box">
-                    <div class="live-box-label">Banyeras Landed</div>
-                    <div id="live-crates" class="live-box-val" style="color:var(--hud-emerald);">1,420</div>
+                    <div class="live-box-label">Boats Landed</div>
+                    <div id="live-boats-landed" class="live-box-val" style="color:var(--hud-emerald);">0 craft</div>
                 </div>
                 <div class="live-box">
-                    <div class="live-box-label">Catch Freshness</div>
-                    <div id="live-fresh" class="live-box-val">96.4%</div>
+                    <div class="live-box-label">Banyeras Unloaded</div>
+                    <div id="live-crates" class="live-box-val">0</div>
                 </div>
             </div>
 
@@ -864,11 +866,12 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
                 <table>
                     <thead>
                         <tr>
-                            <th>Scenario Architecture (168h SimPy CRN)</th>
+                            <th>Scenario Architecture (SimPy DES Benchmark)</th>
                             <th class="num">Mean Wait (Wq &plusmn; 95% CI)</th>
+                            <th class="num">Wait Reduction</th>
                             <th class="num">Turnaround</th>
-                            <th class="num">Berth Util (&rho;)</th>
-                            <th class="num">Delay Loss (168h)</th>
+                            <th class="num">Berth Util (&rho;b)</th>
+                            <th class="num">Throughput (X)</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -3522,7 +3525,9 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
     let timeScale = 1.0;
     let lastTime = performance.now();
     let tideLockActive = true;
-    let totalCratesLanded = 1420;
+    let staggeredScheduleActive = false;
+    let totalCratesLanded = 0;
+    let completedVesselCount = 0;
     let targetTotalMediumFleet = 12;
     let targetTotalBancas = 8;
     let unloadDurationScale = 3.0;
@@ -3535,22 +3540,24 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
     function rollCatchLoad() {
         const r = Math.random();
         let banyeras, durationSec, tier;
-        if (r < 0.35) { banyeras = Math.floor(30 + Math.random() * 61); durationSec = 13 + Math.random() * 3; tier = 'Light Catch'; }
-        else if (r < 0.75) { banyeras = Math.floor(100 + Math.random() * 101); durationSec = 22 + Math.random() * 5; tier = 'Medium Catch'; }
-        else { banyeras = Math.floor(210 + Math.random() * 171); durationSec = 32 + Math.random() * 7; tier = 'Heavy Catch'; }
+        if (r < 0.35) { banyeras = Math.floor(35 + Math.random() * 26); durationSec = 15 + Math.random() * 4; tier = 'Light Catch'; }
+        else if (r < 0.75) { banyeras = Math.floor(65 + Math.random() * 46); durationSec = 22 + Math.random() * 5; tier = 'Medium Catch'; }
+        else { banyeras = Math.floor(115 + Math.random() * 46); durationSec = 30 + Math.random() * 6; tier = 'Heavy Catch'; }
         durationSec *= (unloadDurationScale / 3.0);
         return { banyeras: banyeras, maxCargo: banyeras, targetSec: durationSec, tier: tier };
     }
 
     function computeFishingDuration(hour) {
-        if (hour >= 4.0 && hour <= 9.5) return 22 + Math.random() * 28;
-        if (hour >= 11.0 && hour <= 16.0) return 75 + Math.random() * 65;
-        return 40 + Math.random() * 40;
+        if (hour >= 4.0 && hour <= 9.5) return 32 + Math.random() * 28;
+        if (hour >= 11.0 && hour <= 16.0) return 75 + Math.random() * 60;
+        return 48 + Math.random() * 38;
     }
 
     function initFleet() {
         elapsedSimHours = 0;
         cumulativeBerthHours = 0;
+        totalCratesLanded = 0;
+        completedVesselCount = 0;
         completedWaits.length = 0;
         vessels.forEach(v => scene.remove(v.mesh));
         vessels.length = 0;
@@ -3564,7 +3571,7 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
             'MV-CamNorte', 'MV-PacificDawn', 'MV-Apolonio', 'MV-IslaVerde'
         ];
 
-        const initialDockedCount = Math.min(4, Math.floor(numBerths * 0.35), targetTotalMediumFleet);
+        const initialArrivingCount = Math.min(2, targetTotalMediumFleet);
         for (let i = 0; i < targetTotalMediumFleet; i++) {
             const vName = mediumNames[i % mediumNames.length] + (i >= mediumNames.length ? '-' + (Math.floor(i / mediumNames.length) + 1) : '');
             const selType = ['Basnig', 'Purse Seiner', 'Ring-Netter'][i % 3];
@@ -3584,38 +3591,25 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
                 laneOffset: (Math.random() - 0.5) * 14.0, fishingTimer: 0, departureDelay: 0,
                 castOffTargetX: -8, castOffTargetZ: 0, remainingSec: catchData.targetSec,
                 baseAnchorHeading: -Math.PI / 2, channelStep: 1, departStep: 1,
-                deepSeaTargetX: 290, deepSeaTargetZ: 0, holdX: 115, holdZ: 0, wakeTimer: 0, spawnScale: 1.0
+                deepSeaTargetX: 290, deepSeaTargetZ: 0, holdX: 115, holdZ: 0, wakeTimer: 0, spawnScale: 1.0,
+                countedLanded: false
             };
 
-            if (i < initialDockedCount) {
-                const bIdx = Math.min(BERTH_SLOTS.length - 1, Math.floor((i + 0.5) * (BERTH_SLOTS.length / initialDockedCount)));
-                const b = BERTH_SLOTS[bIdx];
-                b.occupiedBy = v.name;
-                v.assignedBerth = b;
-                v.isDocked = true;
-                v.state = 'Unloading at Wharf';
-                v.mesh.position.set(b.dockX, 0, b.z);
-                const initProg = 0.2 + (i / Math.max(1, initialDockedCount)) * 0.65;
-                v.unloadTimer = v.totalUnloadSec * (1.0 - initProg);
-                v.cargo = Math.round(v.maxCargo * (1.0 - initProg));
-                v.remainingSec = v.unloadTimer;
-                v.departureDelay = 1.5 + Math.random() * 2.5;
-                updateVesselCrateVisuals(v);
-            } else if (i < initialDockedCount + 3) {
-                const k = i - initialDockedCount;
-                v.state = 'Waiting at Anchorage';
-                v.holdX = 108 + k * 18;
-                v.holdZ = -48 + k * 48;
-                v.mesh.position.set(v.holdX, 0, v.holdZ);
-                v.baseAnchorHeading = -Math.PI / 2 + (k - 1) * 0.15;
-                v.heading = v.baseAnchorHeading;
+            if (i < initialArrivingCount) {
+                // Start cleanly approaching from outer bay so zero banyeras unload before arrival!
+                v.state = 'Arriving';
+                v.mesh.visible = true;
+                v.mesh.position.set(175 + i * 38, 0, -28 + i * 52);
+                v.holdX = 112 + i * 16;
+                v.holdZ = -20 + i * 40;
+                v.heading = -Math.PI / 2;
                 v.mesh.rotation.y = v.heading;
-                v.wait = 0.4 + k * 0.5;
+                v.speed = 6.5;
                 updateVesselCrateVisuals(v);
             } else {
                 v.state = 'AT_SEA_FISHING';
                 v.mesh.visible = false;
-                v.fishingTimer = 4.0 + (i - initialDockedCount - 3) * 9.0;
+                v.fishingTimer = (staggeredScheduleActive ? 12.0 : 6.0) + (i - initialArrivingCount) * 11.0;
             }
             vessels.push(v);
         }
@@ -3629,32 +3623,24 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
                 id: 'Banca-' + (i + 1), name: (isTender ? 'Tender #' : 'Banca #') + (i + 1),
                 type: isTender ? 'Partner Lightering Tender' : 'Independent Fishing Banca',
                 role: isTender ? 'tender' : 'independent', gt: 2.4, draft: 0.65,
-                mesh: bMesh, state: isTender ? 'patrolling' : 'to_wharf', targetBoat: null,
+                mesh: bMesh, state: isTender ? 'patrolling' : 'at_sea_fishing', targetBoat: null,
                 landingSlotIdx: i % BANCA_LANDING_SPOTS.length,
                 patrolTargetX: 95 + Math.random() * 55, patrolTargetZ: -55 + Math.random() * 110,
-                cargo: isTender ? 0 : Math.floor(15 + Math.random() * 20), maxCargo: 40,
+                cargo: 0, maxCargo: 40,
                 heading: -Math.PI / 2, turnRate: 0, speed: 3.5, maxSpeed: 17.5, acceleration: 3.6, brakingDistance: 12.0,
                 isSmallBoat: true, isDocked: false, bobOffset: Math.random() * Math.PI * 2,
                 laneOffset: (Math.random() - 0.5) * 8.0, transferTimer: 0, unloadTimer: 0,
-                castOffTargetX: -12, castOffTargetZ: 90, seaTimer: 0, wakeTimer: 0
+                castOffTargetX: -12, castOffTargetZ: 90, seaTimer: 10.0 + i * 8.0, wakeTimer: 0
             };
 
-            if (i < 2) {
-                const slot = BANCA_LANDING_SPOTS[i % BANCA_LANDING_SPOTS.length];
-                b.mesh.position.set(slot.x, 0, slot.z);
-                b.isDocked = true;
-                b.heading = 0;
-                b.state = 'unloading_at_wharf';
-                b.unloadTimer = 6.0 + i * 4.5;
-                b.cargo = 22;
-            } else if (i < 5) {
-                const k = i - 2;
+            if (isTender) {
                 b.state = 'patrolling';
-                b.mesh.position.set(95 + k * 18, 0, -45 + k * 42);
+                b.mesh.position.set(95 + (i % 3) * 20, 0, -45 + (i % 4) * 30);
                 b.mesh.rotation.y = b.heading;
             } else {
-                b.mesh.position.set(205 + ((i - 5) % 5) * 8, 0, -45 + ((i - 5) % 6) * 18);
-                b.mesh.rotation.y = b.heading;
+                b.state = 'at_sea_fishing';
+                b.mesh.visible = false;
+                b.seaTimer = 14.0 + i * 7.0;
             }
             updateBancaCrateVisuals(b);
             bancas.push(b);
@@ -3748,7 +3734,7 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
     // -------------------------------------------------------------
     // 15. MAIN DES SIMULATION LOOP (UNCHANGED)
     // -------------------------------------------------------------
-    function updateSimulation(deltaHours, dt, waveTime) {
+    function updateSimulation(deltaHours, stepDt, waveTime) {
         simTime = (simTime + deltaHours) % 24.0;
         const tide = computeTide(simTime);
         const tideOffsetY = (tide - 1.35) * 0.65;
@@ -3785,10 +3771,11 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
         vessels.forEach(v => {
             if (v.state === 'AT_SEA_FISHING') {
                 atSeaCount++;
-                v.fishingTimer -= dt * timeScale;
+                v.fishingTimer -= stepDt;
                 if (v.fishingTimer <= 0) {
                     const rushHour = (simTime >= 3.5 && simTime <= 8.5);
-                    if (Math.random() < (rushHour ? 0.90 : 0.48)) {
+                    const spawnProb = staggeredScheduleActive ? 0.65 : (rushHour ? 0.88 : 0.48);
+                    if (Math.random() < spawnProb) {
                         const catchData = rollCatchLoad();
                         v.cargo = catchData.banyeras; v.maxCargo = catchData.maxCargo;
                         v.targetSec = catchData.targetSec; v.tier = catchData.tier;
@@ -3799,10 +3786,11 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
                         v.heading = -Math.PI / 2; v.mesh.rotation.y = v.heading; v.mesh.visible = true;
                         v.holdX = 108 + Math.random() * 42; v.holdZ = -65 + Math.random() * 130;
                         v.wait = 0;
+                        v.countedLanded = false;
                         v.state = 'Arriving';
                         updateVesselCrateVisuals(v);
                     } else {
-                        v.fishingTimer = 20 + Math.random() * 30;
+                        v.fishingTimer = 24 + Math.random() * 28;
                     }
                 }
             }
@@ -3813,7 +3801,7 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
         vessels.forEach(v => {
             if (!v.mesh.visible) return;
             if (v.spawnScale < 1.0) {
-                v.spawnScale = Math.min(1.0, v.spawnScale + dt * 0.7);
+                v.spawnScale = Math.min(1.0, v.spawnScale + stepDt * 0.7);
                 v.mesh.scale.setScalar(v.spawnScale);
             }
             applyWaveBuoyancy(v, waveTime, tideOffsetY, v.isDocked);
@@ -3822,7 +3810,7 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
             if (bowWake) bowWake.material.opacity = THREE.MathUtils.lerp(bowWake.material.opacity, Math.min(0.6, (Math.abs(v.speed) / v.maxSpeed) * 0.6), 0.14);
 
             if (Math.abs(v.speed) > 1.2) {
-                v.wakeTimer += dt;
+                v.wakeTimer += stepDt;
                 if (v.wakeTimer > 0.11) {
                     v.wakeTimer = 0;
                     spawnWorldWake(v.mesh.position.x - Math.sin(v.heading) * 5.6, v.mesh.position.z - Math.cos(v.heading) * 5.6, 1.5, Math.min(1.0, Math.abs(v.speed) / v.maxSpeed), v.mesh.position.y);
@@ -3830,10 +3818,11 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
             }
 
             if (v.state === 'Arriving') {
-                if (updateVesselKinematics(v, v.holdX, v.holdZ + v.laneOffset, dt) < 7.0) {
+                if (updateVesselKinematics(v, v.holdX, v.holdZ + v.laneOffset, stepDt) < 7.0) {
                     const freeBerth = BERTH_SLOTS.find(b => b.occupiedBy === null);
                     const canPassTide = !tideLockActive || tide >= 1.6 || v.draft <= 1.8;
-                    if (freeBerth && canPassTide && Math.random() < 0.62) {
+                    const dispatchProb = staggeredScheduleActive ? 0.88 : 0.62;
+                    if (freeBerth && canPassTide && Math.random() < dispatchProb) {
                         completedWaits.push(v.wait);
                         if (completedWaits.length > 60) completedWaits.shift();
                         freeBerth.occupiedBy = v.name; v.assignedBerth = freeBerth; v.state = 'Navigating Channel'; v.channelStep = 1;
@@ -3849,12 +3838,13 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
                 if (v.cargo <= 0) {
                     completedWaits.push(v.wait);
                     if (completedWaits.length > 60) completedWaits.shift();
+                    if (!v.countedLanded) { v.countedLanded = true; completedVesselCount++; }
                     if (v.assignedBerth) { v.assignedBerth.occupiedBy = null; v.assignedBerth = null; }
                     v.state = 'Departing'; v.departStep = 2; v.deepSeaTargetX = 290; v.deepSeaTargetZ = -115 + Math.random() * 230;
                 } else if (!v.servicedByBanca) {
                     const canPassTide = !tideLockActive || tide >= 1.6 || v.draft <= 1.8;
                     const freeBerth = BERTH_SLOTS.find(b => b.occupiedBy === null);
-                    if (canPassTide && freeBerth && Math.random() < 0.025) {
+                    if (canPassTide && freeBerth && Math.random() < (staggeredScheduleActive ? 0.06 : 0.025)) {
                         completedWaits.push(v.wait);
                         if (completedWaits.length > 60) completedWaits.shift();
                         freeBerth.occupiedBy = v.name; v.assignedBerth = freeBerth; v.state = 'Navigating Channel'; v.channelStep = 1;
@@ -3862,10 +3852,10 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
                 }
             } else if (v.state === 'Navigating Channel') {
                 if (v.channelStep === 1) {
-                    if (updateVesselKinematics(v, 110, (v.assignedBerth.z * 0.25) + (v.laneOffset * 0.3), dt) < 13.0) v.channelStep = 2;
+                    if (updateVesselKinematics(v, 110, (v.assignedBerth.z * 0.25) + (v.laneOffset * 0.3), stepDt) < 13.0) v.channelStep = 2;
                 } else if (v.channelStep === 2) {
-                    if (updateVesselKinematics(v, 2.0, v.assignedBerth.z + (v.laneOffset * 0.15), dt) < 9.0) v.channelStep = 3;
-                } else if (updateVesselKinematics(v, v.assignedBerth.dockX, v.assignedBerth.z, dt) < 3.0) {
+                    if (updateVesselKinematics(v, 2.0, v.assignedBerth.z + (v.laneOffset * 0.15), stepDt) < 9.0) v.channelStep = 3;
+                } else if (updateVesselKinematics(v, v.assignedBerth.dockX, v.assignedBerth.z, stepDt) < 3.0) {
                     v.mesh.position.x = v.assignedBerth.dockX; v.mesh.position.z = v.assignedBerth.z;
                     v.heading = 0; v.mesh.rotation.y = 0; v.speed = 0; v.turnRate = 0;
                     v.isDocked = true; v.state = 'Unloading at Wharf';
@@ -3875,7 +3865,7 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
                 occupiedCount++; v.isDocked = true; v.speed = 0; v.heading = 0; v.mesh.rotation.y = 0;
                 v.mesh.position.x = v.assignedBerth.dockX; v.mesh.position.z = v.assignedBerth.z;
 
-                v.unloadTimer -= dt * timeScale;
+                v.unloadTimer -= stepDt;
                 const progress = Math.min(1.0, Math.max(0, 1.0 - (v.unloadTimer / Math.max(0.1, v.totalUnloadSec))));
                 const prevCargo = v.cargo;
                 v.cargo = Math.max(0, Math.round(v.maxCargo * (1.0 - progress)));
@@ -3884,8 +3874,9 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
                 updateVesselCrateVisuals(v);
 
                 if (v.unloadTimer <= 0) {
-                    v.departureDelay -= dt * timeScale;
+                    v.departureDelay -= stepDt;
                     if (v.departureDelay <= 0) {
+                        if (!v.countedLanded) { v.countedLanded = true; completedVesselCount++; }
                         const berthZ = v.assignedBerth ? v.assignedBerth.z : v.mesh.position.z;
                         if (v.assignedBerth) { v.assignedBerth.occupiedBy = null; v.assignedBerth = null; }
                         v.isDocked = false; v.heading = 0.65; v.mesh.rotation.y = v.heading;
@@ -3894,16 +3885,16 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
                     }
                 }
             } else if (v.state === 'Casting Off') {
-                if (updateVesselKinematics(v, v.castOffTargetX, v.castOffTargetZ, dt) < 7.0 || v.mesh.position.x >= -8) {
+                if (updateVesselKinematics(v, v.castOffTargetX, v.castOffTargetZ, stepDt) < 7.0 || v.mesh.position.x >= -8) {
                     v.state = 'Departing'; v.departStep = 1; v.deepSeaTargetX = 290; v.deepSeaTargetZ = -115 + Math.random() * 230;
                 }
             } else if (v.state === 'Departing') {
                 if (v.departStep === 1) {
-                    if (updateVesselKinematics(v, 52, (v.mesh.position.z * 0.45) + v.laneOffset, dt) < 13.0) v.departStep = 2;
+                    if (updateVesselKinematics(v, 52, (v.mesh.position.z * 0.45) + v.laneOffset, stepDt) < 13.0) v.departStep = 2;
                 } else if (v.departStep === 2) {
-                    if (updateVesselKinematics(v, 175, 8 + v.laneOffset, dt) < 16.0) v.departStep = 3;
+                    if (updateVesselKinematics(v, 175, 8 + v.laneOffset, stepDt) < 16.0) v.departStep = 3;
                 } else {
-                    updateVesselKinematics(v, v.deepSeaTargetX, v.deepSeaTargetZ, dt);
+                    updateVesselKinematics(v, v.deepSeaTargetX, v.deepSeaTargetZ, stepDt);
                     if (v.mesh.position.x >= 245) {
                         v.mesh.visible = false; v.state = 'AT_SEA_FISHING'; v.speed = 0; v.fishingTimer = computeFishingDuration(simTime);
                     }
@@ -3919,7 +3910,7 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
                 const bowWake = b.mesh.getObjectByName('bowWake');
                 if (bowWake) bowWake.material.opacity = THREE.MathUtils.lerp(bowWake.material.opacity, Math.min(0.5, (Math.abs(b.speed) / b.maxSpeed) * 0.5), 0.16);
                 if (Math.abs(b.speed) > 1.2) {
-                    b.wakeTimer += dt;
+                    b.wakeTimer += stepDt;
                     if (b.wakeTimer > 0.13) {
                         b.wakeTimer = 0;
                         spawnWorldWake(b.mesh.position.x - Math.sin(b.heading) * 2.5, b.mesh.position.z - Math.cos(b.heading) * 2.5, 0.72, Math.min(1.0, Math.abs(b.speed) / b.maxSpeed), b.mesh.position.y);
@@ -3929,7 +3920,7 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
 
             if (b.role === 'tender') {
                 if (b.state === 'patrolling') {
-                    if (updateVesselKinematics(b, b.patrolTargetX, b.patrolTargetZ, dt) < 8.0) {
+                    if (updateVesselKinematics(b, b.patrolTargetX, b.patrolTargetZ, stepDt) < 8.0) {
                         b.patrolTargetX = 95 + Math.random() * 55; b.patrolTargetZ = -55 + Math.random() * 110;
                     }
                     const targetMB = vessels.find(v => v.mesh.visible && v.state === 'Waiting at Anchorage' && v.cargo > 0 && !v.servicedByBanca);
@@ -3937,17 +3928,18 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
                 } else if (b.state === 'to_anchorage') {
                     activeBancas++;
                     if (!b.targetBoat || b.targetBoat.cargo <= 0 || !b.targetBoat.mesh.visible) { b.state = 'patrolling'; b.targetBoat = null; return; }
-                    if (updateVesselKinematics(b, b.targetBoat.mesh.position.x - 4.8, b.targetBoat.mesh.position.z, dt) < 4.0) {
+                    if (updateVesselKinematics(b, b.targetBoat.mesh.position.x - 4.8, b.targetBoat.mesh.position.z, stepDt) < 4.0) {
                         b.state = 'transferring'; b.transferTimer = 6.0 + Math.random() * 3.0; b.speed = 0;
                     }
                 } else if (b.state === 'transferring') {
-                    activeBancas++; b.speed = 0; b.transferTimer -= dt * timeScale;
+                    activeBancas++; b.speed = 0; b.transferTimer -= stepDt;
                     if (b.transferTimer <= 0) {
                         const take = Math.min(b.maxCargo, b.targetBoat ? b.targetBoat.cargo : 0);
                         b.cargo = take;
                         if (b.targetBoat) {
                             b.targetBoat.cargo -= take; b.targetBoat.servicedByBanca = null; updateVesselCrateVisuals(b.targetBoat);
                             if (b.targetBoat.cargo <= 0) {
+                                if (!b.targetBoat.countedLanded) { b.targetBoat.countedLanded = true; completedVesselCount++; }
                                 b.targetBoat.state = 'Departing'; b.targetBoat.departStep = 2;
                                 b.targetBoat.deepSeaTargetX = 290; b.targetBoat.deepSeaTargetZ = -115 + Math.random() * 230;
                             }
@@ -3960,12 +3952,12 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
                     const routeAroundJetty = (b.mesh.position.x < -1.0 && b.mesh.position.z < 76.0);
                     const tx = routeAroundJetty ? 3.0 : landing.x;
                     const tz = routeAroundJetty ? 82.0 : landing.z;
-                    if (updateVesselKinematics(b, tx, tz, dt) < 3.2 && !routeAroundJetty) {
+                    if (updateVesselKinematics(b, tx, tz, stepDt) < 3.2 && !routeAroundJetty) {
                         b.mesh.position.x = landing.x; b.mesh.position.z = landing.z; b.heading = 0; b.mesh.rotation.y = 0;
                         b.speed = 0; b.isDocked = true; b.state = 'unloading_at_wharf'; b.unloadTimer = 7.5 + Math.random() * 3.5;
                     }
                 } else if (b.state === 'unloading_at_wharf') {
-                    activeBancas++; b.isDocked = true; b.speed = 0; b.unloadTimer -= dt * timeScale;
+                    activeBancas++; b.isDocked = true; b.speed = 0; b.unloadTimer -= stepDt;
                     if (b.unloadTimer <= 0) {
                         totalCratesLanded += b.cargo; b.cargo = 0; updateBancaCrateVisuals(b);
                         b.isDocked = false; b.heading = 0.85; b.mesh.rotation.y = b.heading;
@@ -3973,7 +3965,7 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
                     }
                 } else if (b.state === 'casting_off') {
                     activeBancas++;
-                    if (updateVesselKinematics(b, b.castOffTargetX, b.castOffTargetZ, dt) < 6.0 || b.mesh.position.x >= -10) {
+                    if (updateVesselKinematics(b, b.castOffTargetX, b.castOffTargetZ, stepDt) < 6.0 || b.mesh.position.x >= -10) {
                         b.state = 'patrolling'; b.patrolTargetX = 95 + Math.random() * 55; b.patrolTargetZ = -55 + Math.random() * 110;
                     }
                 }
@@ -3984,29 +3976,30 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
                     const routeAroundJetty = (b.mesh.position.x < -1.0 && b.mesh.position.z < 76.0);
                     const tx = routeAroundJetty ? 3.0 : landing.x;
                     const tz = routeAroundJetty ? 82.0 : landing.z;
-                    if (updateVesselKinematics(b, tx, tz, dt) < 3.2 && !routeAroundJetty) {
+                    if (updateVesselKinematics(b, tx, tz, stepDt) < 3.2 && !routeAroundJetty) {
                         b.mesh.position.x = landing.x; b.mesh.position.z = landing.z; b.heading = 0; b.mesh.rotation.y = 0;
                         b.speed = 0; b.isDocked = true; b.state = 'unloading_at_wharf'; b.unloadTimer = 9.0 + Math.random() * 4.0;
                     }
                 } else if (b.state === 'unloading_at_wharf') {
-                    activeBancas++; b.isDocked = true; b.speed = 0; b.unloadTimer -= dt * timeScale;
+                    activeBancas++; b.isDocked = true; b.speed = 0; b.unloadTimer -= stepDt;
                     if (b.unloadTimer <= 0) {
                         totalCratesLanded += b.cargo; b.cargo = 0; updateBancaCrateVisuals(b);
+                        completedVesselCount++;
                         b.isDocked = false; b.heading = 0.85; b.mesh.rotation.y = b.heading;
                         b.castOffTargetX = 2.0; b.castOffTargetZ = Math.max(82.0, b.mesh.position.z - 4); b.state = 'casting_off';
                     }
                 } else if (b.state === 'casting_off') {
                     activeBancas++;
-                    if (updateVesselKinematics(b, b.castOffTargetX, b.castOffTargetZ, dt) < 6.0 || b.mesh.position.x >= -10) {
+                    if (updateVesselKinematics(b, b.castOffTargetX, b.castOffTargetZ, stepDt) < 6.0 || b.mesh.position.x >= -10) {
                         b.state = 'to_sea'; b.patrolTargetX = 250; b.patrolTargetZ = -75 + Math.random() * 150;
                     }
                 } else if (b.state === 'to_sea') {
                     activeBancas++;
-                    if (updateVesselKinematics(b, b.patrolTargetX, b.patrolTargetZ, dt) < 10 || b.mesh.position.x >= 238) {
+                    if (updateVesselKinematics(b, b.patrolTargetX, b.patrolTargetZ, stepDt) < 10 || b.mesh.position.x >= 238) {
                         b.state = 'at_sea_fishing'; b.seaTimer = 18.0 + Math.random() * 22.0; b.mesh.visible = false;
                     }
                 } else if (b.state === 'at_sea_fishing') {
-                    b.seaTimer -= dt * timeScale;
+                    b.seaTimer -= stepDt;
                     if (b.seaTimer <= 0) {
                         b.cargo = Math.floor(15 + Math.random() * 20); updateBancaCrateVisuals(b);
                         b.mesh.position.set(238, 0, -65 + Math.random() * 130); b.heading = -Math.PI / 2; b.mesh.rotation.y = b.heading;
@@ -4037,7 +4030,7 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
         const utilVal = ((occupiedCount / numBerths) * 100).toFixed(1);
         const avgUtilVal = elapsedSimHours > 0.05 ? ((cumulativeBerthHours / (numBerths * elapsedSimHours)) * 100).toFixed(1) : utilVal;
         const cratesStr = Math.round(totalCratesLanded).toLocaleString();
-        const freshVal = Math.max(70, 100 * Math.exp(-0.035 * meanWaitNum)).toFixed(1);
+        const throughputRate = elapsedSimHours > 0.05 ? (completedVesselCount / elapsedSimHours).toFixed(2) : '0.00';
 
         document.getElementById('kpi-queue-count').textContent = waitingCount;
         document.getElementById('kpi-wait-time').textContent = waitVal;
@@ -4047,13 +4040,14 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
         document.getElementById('kpi-at-sea-count').textContent = atSeaCount;
         document.getElementById('kpi-bancas-active').textContent = activeBancas;
         document.getElementById('kpi-bancas-moored').textContent = Math.max(0, bancas.length - activeBancas);
+        document.getElementById('kpi-boats-landed').textContent = completedVesselCount;
         document.getElementById('kpi-crates-count').textContent = cratesStr;
-        document.getElementById('kpi-quality-score').textContent = freshVal;
+        document.getElementById('kpi-throughput-rate').textContent = throughputRate;
 
         document.getElementById('live-wait').textContent = waitVal + ' hrs';
         document.getElementById('live-util').textContent = avgUtilVal + '%';
+        document.getElementById('live-boats-landed').textContent = completedVesselCount + ' craft';
         document.getElementById('live-crates').textContent = cratesStr;
-        document.getElementById('live-fresh').textContent = freshVal + '%';
     }
 
     updateAtmosphere(simTime);
@@ -4989,9 +4983,17 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
             return false;
         }
 
-        // --- G. PER-FRAME INTERACTIVE LIVING PORT LOOP ---
+        // --- G. PER-FRAME INTERACTIVE LIVING PORT LOOP (WITH CLEAN SUBSTEPPING) ---
         window.updateLivingPort = function(dt, simSpeed) {
-            const stepDt = dt * Math.min(2.2, Math.max(0.0, simSpeed));
+            if (simSpeed <= 0) return;
+            const totalDt = dt * simSpeed;
+            const subSteps = Math.max(1, Math.ceil(totalDt / 0.045));
+            const subDt = totalDt / subSteps;
+            for (let s = 0; s < subSteps; s++) {
+                stepLivingPort(subDt);
+            }
+        };
+        function stepLivingPort(stepDt) {
             if (stepDt <= 0) return;
 
             updateTransactionPulses(stepDt);
@@ -5322,9 +5324,18 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
 
         waterUniforms.uTime.value = waveTime;
 
-        if (isPlaying) updateSimulation(dt * (timeScale * 0.14), dt, waveTime);
-        updateWorldWakeParticles(dt);
-        updateGrillSmoke(dt);
+        if (isPlaying) {
+            const totalSimDt = dt * timeScale;
+            const subSteps = Math.max(1, Math.ceil(totalSimDt / 0.045));
+            const stepDt = totalSimDt / subSteps;
+            const stepHours = stepDt * 0.05; // 1x: 1 real sec = 3 sim min (20s = 1 sim hr)
+            for (let s = 0; s < subSteps; s++) {
+                updateSimulation(stepHours, stepDt, waveTime);
+            }
+            updateWorldWakeParticles(totalSimDt);
+            LightRotorPivot.rotation.y += stepDt * 0.72 * subSteps;
+        }
+        updateGrillSmoke(dt * (isPlaying ? Math.min(3.0, timeScale) : 0.4));
         if (window.updateLivingPort) window.updateLivingPort(dt, isPlaying ? timeScale : 0);
 
         if (camAnim) {
@@ -5335,7 +5346,6 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
             if (camAnim.t >= 1.0) camAnim = null;
         }
 
-        LightRotorPivot.rotation.y += dt * 0.72;
         controls.update();
         renderer.render(scene, camera);
         requestAnimationFrame(render);
@@ -5472,7 +5482,8 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
 
     document.getElementById('btn-reset').addEventListener('click', () => {
         simTime = 5.6;
-        totalCratesLanded = 1420;
+        totalCratesLanded = 0;
+        completedVesselCount = 0;
         updateAtmosphere(simTime);
         initFleet();
     });
@@ -5555,17 +5566,17 @@ def generate_3d_digital_twin_html(policy_rows=None) -> str:
             const badge = document.getElementById('badge-scenario');
 
             if (p === 'baseline') {
-                numBerths = 13; targetTotalMediumFleet = 12; targetTotalBancas = 8; unloadDurationScale = 3.0; tideLockActive = true;
+                numBerths = 13; targetTotalMediumFleet = 12; targetTotalBancas = 8; unloadDurationScale = 3.0; tideLockActive = true; staggeredScheduleActive = false;
                 badge.textContent = 'Baseline · 13 Berths';
-            } else if (p === 'interventionA') {
-                numBerths = 16; targetTotalMediumFleet = 18; targetTotalBancas = 12; unloadDurationScale = 1.8; tideLockActive = true;
-                badge.textContent = 'Intervention A · 16 Berths';
-            } else if (p === 'interventionB') {
-                numBerths = 13; targetTotalMediumFleet = 12; targetTotalBancas = 8; unloadDurationScale = 3.0; tideLockActive = false;
-                badge.textContent = 'Intervention B · Dredged';
-            } else if (p === 'interventionC') {
-                numBerths = 13; targetTotalMediumFleet = 12; targetTotalBancas = 8; unloadDurationScale = 2.6; tideLockActive = true;
-                badge.textContent = 'Intervention C · Staggered';
+            } else if (p === 'staggered') {
+                numBerths = 13; targetTotalMediumFleet = 12; targetTotalBancas = 8; unloadDurationScale = 2.4; tideLockActive = true; staggeredScheduleActive = true;
+                badge.textContent = 'Recommended · Staggered';
+            } else if (p === 'expansion') {
+                numBerths = 16; targetTotalMediumFleet = 12; targetTotalBancas = 8; unloadDurationScale = 3.0; tideLockActive = true; staggeredScheduleActive = false;
+                badge.textContent = 'Capacity Option · 16 Berths';
+            } else if (p === 'combined') {
+                numBerths = 16; targetTotalMediumFleet = 12; targetTotalBancas = 8; unloadDurationScale = 2.4; tideLockActive = true; staggeredScheduleActive = true;
+                badge.textContent = 'Combined · Staggered + 16';
             }
             slBerths.value = numBerths;
             document.getElementById('val-berths').textContent = numBerths + ' berths';

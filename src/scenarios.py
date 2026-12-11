@@ -12,150 +12,115 @@ from src.stats import compute_confidence_interval
 
 def get_default_scenario_definitions(base_params: Dict[str, Any]) -> List[Dict[str, Any]]:
     """
-    Returns the 5 structured research intervention scenarios derived from base_params.
+    Returns structured research intervention scenarios derived from base_params,
+    ordered to match the IEEE study's congestion-management hierarchy.
     """
     scenarios = []
 
     # 0. Baseline Operations (Current State)
     s0 = base_params.copy()
     s0["scenario_id"] = "s0"
-    s0["name"] = "Baseline (As-Is)"
+    s0["name"] = "1. Baseline (As-Is)"
     s0["description"] = (
-        f"{s0.get('num_berths', 3)} berths, {s0.get('num_small_boats', 10)} bancas, "
-        f"uncoordinated bulungan arrivals, {'tidal-draft gate' if s0.get('use_tidal_gate') else '15% direct dock'}."
+        f"{s0.get('num_berths', 13)} berths, {s0.get('num_small_boats', 8)} bancas, "
+        f"uncoordinated bulungan arrivals, {'tidal-draft gate (>1.8m)' if s0.get('use_tidal_gate') else 'unrestricted channel'}."
     )
     scenarios.append(s0)
 
-    # 1. Operational Scheduling & Staggered Arrival Windows (Low-Cost / Zero-CAPEX)
+    # 1. Staggered Vessel Scheduling (Immediate Operational Strategy — Zero Construction)
     s1 = base_params.copy()
     s1["scenario_id"] = "s1"
-    s1["name"] = "Operational Scheduling"
-    s1["description"] = "Staggered bulungan arrival windows, buoy-marked channel (0.35h), priority dispatch."
-    s1["travel_time"] = 0.35
-    s1["channel_transit_time"] = 0.18
-    s1["scheduling_priority"] = True
+    s1["name"] = "2. Staggered Scheduling (Recommended)"
+    s1["description"] = "Tide-aligned arrival windows, smoothed bulungan surges, and coordinated berth dispatch (no added berths)."
     s1["staggered_scheduling"] = True
+    s1["scheduling_priority"] = True
     scenarios.append(s1)
 
-    # 2. Dynamic Parallel Lightering (Fleet Sizing)
+    # 2. Wharf Capacity Expansion (+3 Berths — Secondary Capacity Option)
     s2 = base_params.copy()
     s2["scenario_id"] = "s2"
-    s2["name"] = "Parallel Lightering"
-    s2["description"] = "Fleet expanded to 16 bancas, parallel gang dispatch (up to 3 bancas/mother boat), capacity 25."
-    s2["num_small_boats"] = max(16, int(base_params.get("num_small_boats", 10)) + 6)
-    s2["max_parallel_bancas"] = 3
-    s2["small_boat_capacity"] = 25
+    s2["name"] = "3. Wharf Expansion (+3 Berths)"
+    s2["description"] = "Adds +3 physical wharf berthing slips to relieve peak service competition."
+    s2["num_berths"] = int(base_params.get("num_berths", 13)) + 3
     scenarios.append(s2)
 
-    # 3. Channel Dredging & Direct Deep Berthing (Infrastructure CAPEX)
+    # 3. Dynamic Parallel Lightering Coordination (Shuttle Fleet Support)
     s3 = base_params.copy()
     s3["scenario_id"] = "s3"
-    s3["name"] = "Channel Dredging"
-    s3["description"] = "Dredged river mouth (-3.5m MLLW): removes >1.8m draft lock, channel cap 5, transit 0.25h."
-    s3["direct_dock_probability"] = 0.65
-    s3["travel_time"] = 0.25
-    s3["channel_transit_time"] = 0.15
-    s3["channel_capacity"] = 5
-    s3["dredged_channel"] = True
+    s3["name"] = "4. Coordinated Lightering (+4 Bancas)"
+    s3["description"] = "Expands shuttle banca pool (+4 bancas) and parallel gang coordination for offshore vessels."
+    s3["num_small_boats"] = int(base_params.get("num_small_boats", 8)) + 4
+    s3["max_parallel_bancas"] = 3
+    s3["small_boat_capacity"] = 25
     scenarios.append(s3)
 
-    # 4. Integrated Master Modernization Strategy (Combined Interventions)
+    # 4. Combined Strategy (Staggered Scheduling + Wharf Expansion)
     s4 = base_params.copy()
     s4["scenario_id"] = "s4"
-    s4["name"] = "Integrated Master Strategy"
-    s4["description"] = "Dredged channel (-3.5m) + expanded wharf berths + expanded parallel bancas + staggered scheduling."
-    s4["num_berths"] = max(5, int(base_params.get("num_berths", 3)) + 3)
-    s4["num_small_boats"] = max(14, int(base_params.get("num_small_boats", 10)) + 4)
-    s4["max_parallel_bancas"] = 3
-    s4["small_boat_capacity"] = 25
-    s4["direct_dock_probability"] = 0.70
-    s4["unload_time_mean"] = base_params.get("unload_time_mean", 1.0) * 0.70
-    s4["unload_time"] = base_params.get("unload_time", 0.4) * 0.70
-    s4["travel_time"] = 0.25
-    s4["channel_transit_time"] = 0.15
-    s4["channel_capacity"] = 5
-    s4["dredged_channel"] = True
-    s4["scheduling_priority"] = True
+    s4["name"] = "5. Combined (Staggered + Expanded Berths)"
+    s4["description"] = "Pairs immediate staggered arrival coordination with expanded wharf berths."
+    s4["num_berths"] = int(base_params.get("num_berths", 13)) + 3
     s4["staggered_scheduling"] = True
+    s4["scheduling_priority"] = True
     scenarios.append(s4)
 
     return scenarios
 
 
-def get_paper_benchmark_scenario_definitions(base_arrival_rate: float = 0.45) -> List[Dict[str, Any]]:
+def get_paper_benchmark_scenario_definitions(base_arrival_rate: float = 2.60) -> List[Dict[str, Any]]:
     """
-    Exact 13-Berth / 8-Banca / >1.8m Tidal-Draft Gate architecture described in
-    'Quantitative Modeling and Simulation of Boat Traffic Flow and Congestion at the Mercedes Fish Port',
-    calibrated with 1.2 km estuarine shuttle transit times, plus Integrated Master Modernization.
+    Calibrated 13-Berth / 8-Banca / >1.8m Low-Tide Gate architecture aligned with:
+    'Quantitative Modeling and Simulation of Boat Traffic Flow and Congestion at the Mercedes Fish Port'.
+    Compares Baseline vs. Staggered Scheduling (Primary Recommended Strategy) vs. Wharf Expansion (16 Berths).
     """
     base = {
         "num_berths": 13,
         "num_small_boats": 8,
         "arrival_rate": base_arrival_rate,
-        "unload_time_mean": 1.0,
-        "small_boat_capacity": 20,
-        "load_time": 0.25,
-        "travel_time": 0.25,
-        "unload_time": 0.30,
-        "direct_dock_probability": 0.25,
-        "channel_capacity": 3,
-        "channel_transit_time": 0.20,
+        "unload_time_mean": 1.48,
+        "small_boat_capacity": 25,
+        "load_time": 0.10,
+        "travel_time": 0.10,
+        "unload_time": 0.12,
+        "direct_dock_probability": 0.85,
+        "channel_capacity": 12,
+        "channel_transit_time": 0.08,
         "max_parallel_bancas": 2,
         "use_tidal_gate": True,
-        "u_min_clearance": 0.30,
+        "u_min_clearance": 0.0,
         "dredged_channel": False,
         "staggered_scheduling": False,
         "scheduling_priority": False,
+        "paper_tide_mode": True,
     }
 
     s0 = base.copy()
     s0["scenario_id"] = "p0"
     s0["name"] = "1. Baseline (13 Berths)"
-    s0["description"] = "13 wharf berths, 8 shuttle bancas, semi-diurnal >1.8m draft tidal gate active."
+    s0["description"] = "13 wharf berths, 8 shuttle bancas, >1.8m low-tide navigation lock, uncoordinated arrivals."
 
     s1 = base.copy()
     s1["scenario_id"] = "p1"
-    s1["name"] = "2. Wharf Upgrade (16 Berths + Winches)"
-    s1["description"] = "Expands slips from 13 to 16 and installs offloading winches (-40% quay unload duration)."
-    s1["num_berths"] = 16
-    s1["unload_time_mean"] = 0.60
-    s1["unload_time"] = 0.18
+    s1["name"] = "2. Staggered Scheduling (Recommended)"
+    s1["description"] = "Immediate operational strategy: tide-aligned arrival windows + berth/banca coordination on existing 13 berths."
+    s1["staggered_scheduling"] = True
+    s1["scheduling_priority"] = True
 
     s2 = base.copy()
     s2["scenario_id"] = "p2"
-    s2["name"] = "3. Channel Dredging (3.5 m MLLW)"
-    s2["description"] = "Deepens river bar to -3.5m, removing low-tide draft lock, transit 0.14h, channel cap 5."
-    s2["dredged_channel"] = True
-    s2["travel_time"] = 0.18
-    s2["channel_transit_time"] = 0.14
-    s2["channel_capacity"] = 5
+    s2["name"] = "3. Wharf Expansion (16 Berths)"
+    s2["description"] = "Secondary capacity option: expands wharf service positions from 13 to 16 berths."
+    s2["num_berths"] = 16
 
     s3 = base.copy()
     s3["scenario_id"] = "p3"
-    s3["name"] = "4. Staggered Bulungan Windows"
-    s3["description"] = "Tide-aligned arrival windows + buoyed channel (0.20h) + priority pelagic berthing."
+    s3["name"] = "4. Combined (Staggered + 16 Berths)"
+    s3["description"] = "Integrated option pairing staggered arrival coordination with 16-berth wharf expansion."
+    s3["num_berths"] = 16
     s3["staggered_scheduling"] = True
     s3["scheduling_priority"] = True
-    s3["travel_time"] = 0.20
-    s3["channel_transit_time"] = 0.16
 
-    s4 = base.copy()
-    s4["scenario_id"] = "p4"
-    s4["name"] = "5. Integrated Master Modernization"
-    s4["description"] = "Dredged 3.5m channel + 16 winched berths + 12 bancas + staggered scheduling."
-    s4["num_berths"] = 16
-    s4["num_small_boats"] = 12
-    s4["max_parallel_bancas"] = 3
-    s4["unload_time_mean"] = 0.60
-    s4["unload_time"] = 0.18
-    s4["dredged_channel"] = True
-    s4["travel_time"] = 0.18
-    s4["channel_transit_time"] = 0.14
-    s4["channel_capacity"] = 5
-    s4["staggered_scheduling"] = True
-    s4["scheduling_priority"] = True
-
-    return [s0, s1, s2, s3, s4]
+    return [s0, s1, s2, s3]
 
 
 def run_scenario(scenario_name: str, params: Dict[str, Any], num_replications: int = 5,
@@ -216,6 +181,7 @@ def run_scenario(scenario_name: str, params: Dict[str, Any], num_replications: i
             dredged_channel=params.get("dredged_channel", False),
             staggered_scheduling=params.get("staggered_scheduling", False),
             scheduling_priority=params.get("scheduling_priority", False),
+            paper_tide_mode=params.get("paper_tide_mode", False),
             warmup_time=warmup_time,
             quiet=True
         )
@@ -366,7 +332,7 @@ def run_all_scenarios_for_ui(base_params: Optional[Dict[str, Any]] = None, num_r
 
 def run_paper_benchmark_suite(num_replications: int = 30, sim_time: float = 168.0,
                                 warmup_time: float = 24.0,
-                                base_arrival_rate: float = 0.45) -> List[Dict[str, Any]]:
+                                base_arrival_rate: float = 2.60) -> List[Dict[str, Any]]:
     """
     Executes the exact 13-Berth / 8-Banca / >1.8m Tidal Gate architecture suite
     matching the IEEE paper configurations across R CRN replications.

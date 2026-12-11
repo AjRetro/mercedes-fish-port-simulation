@@ -20,7 +20,7 @@ from src.stats import StatsCollector, compute_confidence_interval
 from src.validation import run_deterministic_verification, validate_against_field_observations
 from src.cost_benefit import calculate_vessel_economic_loss, estimate_scenario_incremental_cost
 from src.model import run_simulation, calculate_nhpp_intensity, compute_tidal_depth, next_tidal_clearance_delay
-from src.scenarios import run_paper_benchmark_suite
+from src.scenarios import run_paper_benchmark_suite, get_paper_benchmark_scenario_definitions
 from src.port_3d_engine import generate_3d_digital_twin_html
 
 
@@ -119,14 +119,30 @@ class Test3DDigitalTwinEngine(unittest.TestCase):
         self.assertIn("kpi-at-sea-count", html)
         self.assertIn("kpi-bancas-active", html)
         self.assertIn("kpi-crates-count", html)
+        self.assertIn("kpi-boats-landed", html)
         self.assertIn("tt-vessel-timer", html)
-        # Check key simulation algorithms
+        # Check key simulation algorithms & calibrated counters
         self.assertIn("rollCatchLoad", html)
         self.assertIn("updateVesselKinematics", html)
         self.assertIn("applyBoundaryClamps", html)
         self.assertIn("AT_SEA_FISHING", html)
         self.assertIn("BANCA_LANDING_SPOTS", html)
         self.assertIn("computeTide", html)
+        self.assertIn("stepLivingPort", html)
+        self.assertIn("let totalCratesLanded = 0;", html)
+        self.assertNotIn("let totalCratesLanded = 1420;", html)
+        self.assertIn('data-preset="staggered"', html)
+
+    def test_paper_scenario_alignment_and_exports(self):
+        """Verify scenarios follow Staggered-first hierarchy and zero baseline cost."""
+        defs = get_paper_benchmark_scenario_definitions()
+        names = [d["name"] for d in defs]
+        self.assertIn("Staggered Scheduling", names[1])
+        self.assertIn("Wharf Expansion", names[2])
+        self.assertFalse(any("Dredging" in n for n in names))
+        cost, _, capex = estimate_scenario_incremental_cost(defs[0], defs[0])
+        self.assertEqual(cost, 0.0)
+        self.assertEqual(capex, 0.0)
 
 
 

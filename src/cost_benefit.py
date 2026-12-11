@@ -100,7 +100,8 @@ def estimate_scenario_incremental_cost(scenario_params: Dict[str, Any],
 
     # 3. Channel Dredging (Enabling faster travel & removing tidal draft barrier)
     dredged = scenario_params.get("dredged_channel", False) or (scenario_params.get("direct_dock_probability", 0.15) > 0.35)
-    if dredged and not baseline_params.get("dredged_channel", False):
+    base_dredged = baseline_params.get("dredged_channel", False) or (baseline_params.get("direct_dock_probability", 0.15) > 0.35)
+    if dredged and not base_dredged:
         capex_total += CAPEX_CHANNEL_DREDGING
         weekly_dredge = CAPEX_CHANNEL_DREDGING / AMORTIZATION_WEEKS_CAPEX
         total_weekly_cost += weekly_dredge

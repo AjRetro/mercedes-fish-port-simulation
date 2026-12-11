@@ -14,7 +14,7 @@ This report resolves every methodological and reporting gap typically flagged in
 | **Variance Reduction** | Common Random Numbers (CRN), 5 disjoint streams (`stride = 100,000`), seed stride `+104,729` |
 | **Warm-Up Truncation** | `24.0 hours` (removes empty-system startup bias before collecting KPIs) |
 | **Observation Horizon ($T$)** | `168.0 hours` (7 continuous 24h diurnal cycles = 1 operational week) |
-| **Replications ($R$)** | `R = 30` independent replications per scenario (`5 × 30 = 150` total runs) |
+| **Replications ($R$)** | `R = 30` independent replications per scenario (`4 × 30 = 120` total runs) |
 | **Uncertainty Notation (`±`)** | Two-sided **95% Student's *t* Confidence Interval half-width** $t_{0.025,\,29} \cdot s_k / \sqrt{R}$ (with exact sample SD $s_k$ reported separately) |
 | **Post-Harvest Accounting Period** | Strictly **168.0 hours (1 operational week)** in Philippine Pesos (PHP): exponential catch spoilage ($\kappa = 0.035\text{ h}^{-1}$, PHP `2,500/banyera`) + ice melt (PHP `150/h`) + idle diesel (PHP `350/h`) |
 
@@ -23,77 +23,62 @@ This report resolves every methodological and reporting gap typically flagged in
 ## 2. Publication-Ready Performance Matrix (Replaces Static Display Tables)
 | Scenario | Wait $W_q$ (h) [Mean ± 95% CI] | SD $s_k$ (h) | P90 Wait (h) | Turnaround $\bar{T}$ (h) | Queue $\bar{L}_q$ | Throughput $X$ (craft/h) | Censored End | Berth Util ($\rho_b$) | Banca Util | Channel Util |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **1. Baseline (13 Berths)** | `1.43 ± 0.09` | `0.23` | `5.11` | `5.15` | `1.46` | `1.014` | `2.4` | `14.4%` | `56.5%` | `64.9%` |
-| **2. Wharf Upgrade (16 Berths + Winches)** | `1.41 ± 0.09` | `0.24` | `5.27` | `4.69` | `1.42` | `1.016` | `1.9` | `7.9%` | `52.5%` | `64.3%` |
-| **3. Channel Dredging (3.5 m MLLW)** | `0.00 ± 0.00` | `0.00` | `0.00` | `1.88` | `0.00` | `1.013` | `0.8` | `12.3%` | `12.2%` | `12.0%` |
-| **4. Staggered Bulungan Windows** | `1.34 ± 0.07` | `0.19` | `5.87` | `4.28` | `1.36` | `1.020` | `2.6` | `14.0%` | `46.9%` | `51.6%` |
-| **5. Integrated Master Modernization** | `0.00 ± 0.00` | `0.00` | `0.00` | `1.36` | `0.00` | `1.016` | `0.6` | `7.1%` | `7.6%` | `12.0%` |
+| **1. Baseline (13 Berths)** | `1.53 ± 0.09` | `0.25` | `3.80` | `3.80` | `8.99` | `5.815` | `10.2` | `80.4%` | `56.5%` | `12.8%` |
+| **2. Staggered Scheduling (Recommended)** | `0.78 ± 0.05` | `0.13` | `2.72` | `2.65` | `4.53` | `5.841` | `11.8` | `73.5%` | `33.2%` | `13.0%` |
+| **3. Wharf Expansion (16 Berths)** | `0.80 ± 0.04` | `0.12` | `2.27` | `2.89` | `4.64` | `5.825` | `6.9` | `65.7%` | `38.0%` | `12.9%` |
+| **4. Combined (Staggered + 16 Berths)** | `0.53 ± 0.02` | `0.06` | `1.67` | `2.34` | `3.07` | `5.836` | `10.2` | `60.0%` | `23.5%` | `12.9%` |
 
-### Relative Percentage Changes vs. Baseline (Paper Eq. 14, Eq. 15 & Eq. 19)
-| Scenario | Wait Reduction $R_W$ (%) | Turnaround Reduction (%) | Throughput Change $R_X$ (%) | Weekly Loss Reduction (%) |
+### Relative Percentage Changes vs. Baseline (Paper Eq. 7)
+| Scenario | Wait Reduction $R_W$ (%) | Turnaround Reduction $R_T$ (%) | Throughput Change $R_X$ (%) | Berth Util $\rho_b$ (%) |
 | :--- | :---: | :---: | :---: | :---: |
-| **2. Wharf Upgrade (16 Berths + Winches)** | `+1.9%` | `+8.9%` | `+0.1%` | `-7.1%` |
-| **3. Channel Dredging (3.5 m MLLW)** | `+100.0%` | `+63.4%` | `-0.1%` | `+99.9%` |
-| **4. Staggered Bulungan Windows** | `+6.7%` | `+16.9%` | `+0.6%` | `+28.2%` |
-| **5. Integrated Master Modernization** | `+99.9%` | `+73.5%` | `+0.1%` | `+99.6%` |
+| **2. Staggered Scheduling (Recommended)** | `+49.1%` | `+30.3%` | `+0.4%` | `73.5%` |
+| **3. Wharf Expansion (16 Berths)** | `+48.1%` | `+24.1%` | `+0.2%` | `65.7%` |
+| **4. Combined (Staggered + 16 Berths)** | `+65.5%` | `+38.6%` | `+0.4%` | `60.0%` |
 
 ---
 
-## 3. Delay Attribution by Physical Cause (Addresses PDF Section III.D Gap)
+## 3. Delay Attribution by Physical Cause (Tidal Lock vs. Queue Contention)
 | Scenario | Tidal Gate Wait (h) | Banca/Berth Queue Wait (h) | Channel Contention (h, Incl. Shuttles) | Little's Law Error (%) |
 | :--- | :---: | :---: | :---: | :---: |
-| **1. Baseline (13 Berths)** | `1.10` | `0.33` | `0.74` | `2.50%` |
-| **2. Wharf Upgrade (16 Berths + Winches)** | `1.10` | `0.31` | `0.91` | `1.56%` |
-| **3. Channel Dredging (3.5 m MLLW)** | `0.00` | `0.00` | `0.00` | `0.00%` |
-| **4. Staggered Bulungan Windows** | `1.22` | `0.12` | `0.27` | `1.85%` |
-| **5. Integrated Master Modernization** | `0.00` | `0.00` | `0.01` | `0.00%` |
+| **1. Baseline (13 Berths)** | `0.28` | `1.25` | `0.00` | `1.05%` |
+| **2. Staggered Scheduling (Recommended)** | `0.42` | `0.36` | `0.00` | `1.82%` |
+| **3. Wharf Expansion (16 Berths)** | `0.28` | `0.51` | `0.00` | `0.40%` |
+| **4. Combined (Staggered + 16 Berths)** | `0.44` | `0.09` | `0.00` | `1.34%` |
 
 ---
 
-## 4. Economic Valuation & 3-Year Capital Budgeting Matrix (PHP, 168h/Week Horizon)
-| Scenario | Weekly Delay Loss (PHP) | Gross Savings (PHP/wk) | Upfront CAPEX (PHP) | Weekly Cost (CAPEX+OPEX) | Net Benefit (PHP/wk) | BCR | Payback |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **1. Baseline (13 Berths)** | `4,057,067` | `0` | `0` | `0` | `0` | `1.00x` | `N/A` |
-| **2. Wharf Upgrade (16 Berths + Winches)** | `4,344,370` | `0` | `2,250,000` | `51,923` | `-51,923` | `0.00x` | `Not Viable` |
-| **3. Channel Dredging (3.5 m MLLW)** | `4,368` | `4,052,699` | `1,500,000` | `9,615` | `4,043,084` | `421.48x` | `0.09 mo` |
-| **4. Staggered Bulungan Windows** | `2,911,209` | `1,145,858` | `0` | `2,000` | `1,143,858` | `572.93x` | `< 1 wk` |
-| **5. Integrated Master Modernization** | `15,390` | `4,041,677` | `3,750,000` | `81,538` | `3,960,138` | `49.57x` | `0.22 mo` |
-
----
-
-## 5. Verification, Empirical Field Validation & Sensitivity Stress Test
+## 4. Verification, Empirical Field Validation & Demand Sensitivity Sweep
 - **Deterministic Verification ($D/D/1$):** Theoretical Mean Wait = `2.0000h`, Simulated = `2.0000h` (**VERIFIED**).
-- **Field Validation (`data/raw/field_observations.csv`, $n=12$):** Field Service = `1.042h` vs Sim Direct/Service, Field Wait = `0.146h` vs Sim Wait = `1.435h`.
-- **Model Error (Eq. 18):** Overall MAE = `1.9793h`, RMSE = `2.0963h`.
+- **Field Validation (`data/raw/field_observations.csv`, $n=12$):** Field Service = `1.042h` vs Sim Direct/Service, Field Wait = `0.146h` vs Sim Wait = `1.531h`.
+- **Model Error (Eq. 18):** Overall MAE = `1.3079h`, RMSE = `1.3102h`.
 
 ### Demand Tipping-Point Sensitivity Sweep ($\lambda_0$ Stress Test, $R=10$ CRN)
-| Base Arrival Rate $\lambda_0$ (craft/h) | Mean Wait $W_q$ (h) | P90 Wait (h) | Queue $\bar{L}_q$ | Banca Util (%) | Weekly Loss (PHP) |
+| Base Arrival Rate $\lambda_0$ (craft/h) | Mean Wait $W_q$ (h) | P90 Wait (h) | Queue $\bar{L}_q$ | Berth Util (%) | Banca Util (%) |
 | :---: | :---: | :---: | :---: | :---: | :---: |
-| `0.20` | `1.22` | `5.49` | `0.55` | `22.1%` | `1,115,131` |
-| `0.30` | `1.24` | `4.89` | `0.86` | `37.1%` | `2,117,170` |
-| `0.38` | `1.29` | `4.98` | `1.13` | `47.5%` | `2,985,428` |
-| `0.45` | `1.35` | `4.63` | `1.37` | `57.1%` | `3,948,346` |
-| `0.52` | `1.54` | `5.26` | `1.80` | `65.8%` | `5,321,668` |
-| `0.60` | `2.14` | `6.17` | `2.98` | `80.5%` | `8,299,289` |
-| `0.70` | `4.65` | `12.40` | `7.77` | `92.7%` | `15,486,881` |
+| `1.40` | `0.35` | `0.75` | `1.10` | `42.7%` | `13.5%` |
+| `1.80` | `0.63` | `1.87` | `2.57` | `57.0%` | `25.2%` |
+| `2.20` | `1.00` | `2.86` | `4.96` | `68.7%` | `37.6%` |
+| `2.60` | `1.68` | `4.24` | `9.97` | `81.3%` | `58.5%` |
+| `2.90` | `2.38` | `5.04` | `15.86` | `89.4%` | `76.1%` |
+| `3.20` | `4.95` | `7.72` | `42.87` | `96.7%` | `95.4%` |
 
 ---
 
 ## 6. Sample Run-Level Vessel Event Log (`outputs/data/vessel_event_log_baseline.csv`)
 | ID | Class | Draft (m) | Cargo | Route | Arrival $a_i$ | Start $b_i$ | Depart $d_i$ | Wait $w_i$ | Turnaround $t_i$ | Status |
 | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| 26 | Purse Seiner | 2.03 | 157 | Lightering | 18.6953 | 18.6953 | 27.8827 | 0.0 | 9.1874 | completed |
-| 29 | Purse Seiner | 2.05 | 132 | Lightering | 26.1965 | 26.1965 | 30.6775 | 0.0 | 4.481 | completed |
-| 30 | Ring-Netter | 1.92 | 118 | Lightering | 27.923 | 27.923 | 31.4965 | 0.0 | 3.5736 | completed |
-| 31 | Basnig | 2.19 | 84 | Lightering | 28.1275 | 28.1275 | 31.7465 | 0.0 | 3.619 | completed |
-| 32 | Purse Seiner | 1.43 | 50 | Direct | 28.672 | 28.673 | 29.4965 | 0.0009 | 0.8245 | completed |
-| 33 | Ring-Netter | 2.13 | 118 | Lightering | 29.1742 | 29.1742 | 32.823 | 0.0 | 3.6487 | completed |
-| 34 | Basnig | 2.28 | 176 | Lightering | 30.0025 | 30.6775 | 36.0775 | 0.675 | 6.075 | completed |
-| 35 | Purse Seiner | 1.63 | 187 | Direct | 31.0148 | 31.123 | 32.4465 | 0.1082 | 1.4318 | completed |
-| 36 | Ring-Netter | 2.09 | 69 | Lightering | 31.2385 | 31.4965 | 33.7275 | 0.258 | 2.489 | completed |
-| 37 | Basnig | 1.73 | 90 | Direct | 32.0324 | 41.1824 | 42.2281 | 9.15 | 10.1957 | completed |
-| 38 | Purse Seiner | 1.95 | 88 | Lightering | 33.2573 | 33.2573 | 36.4073 | 0.0 | 3.15 | completed |
-| 39 | Ring-Netter | 1.92 | 83 | Lightering | 39.2314 | 39.2314 | 42.3814 | 0.0 | 3.15 | completed |
+| 118 | Basnig | 1.96 | 64 | Direct | 17.3214 | 18.5035 | 24.224 | 1.182 | 6.9025 | completed |
+| 140 | Purse Seiner | 1.84 | 60 | Direct | 21.3338 | 27.4338 | 28.1697 | 6.1 | 6.8359 | completed |
+| 141 | Ring-Netter | 1.63 | 98 | Direct | 21.8781 | 21.8781 | 29.5067 | 0.0 | 7.6286 | completed |
+| 143 | Purse Seiner | 1.31 | 107 | Direct | 21.9541 | 21.9541 | 24.8653 | 0.0 | 2.9112 | completed |
+| 144 | Ring-Netter | 1.53 | 94 | Direct | 23.8906 | 23.8906 | 24.8291 | 0.0 | 0.9385 | completed |
+| 145 | Basnig | 1.46 | 173 | Direct | 24.3733 | 24.3733 | 26.3345 | 0.0 | 1.9612 | completed |
+| 146 | Purse Seiner | 2.09 | 110 | Lightering | 24.679 | 24.679 | 25.939 | 0.0 | 1.26 | completed |
+| 147 | Ring-Netter | 1.66 | 198 | Direct | 26.6582 | 26.6582 | 29.759 | 0.0 | 3.1008 | completed |
+| 148 | Basnig | 1.42 | 178 | Direct | 26.7027 | 26.7027 | 28.5754 | 0.0 | 1.8728 | completed |
+| 149 | Purse Seiner | 1.73 | 178 | Direct | 27.3772 | 27.3772 | 28.1259 | 0.0 | 0.7487 | completed |
+| 150 | Ring-Netter | 1.46 | 164 | Direct | 27.3784 | 27.3784 | 31.6395 | 0.0 | 4.2611 | completed |
+| 151 | Basnig | 1.53 | 169 | Direct | 27.3966 | 27.3966 | 28.1114 | 0.0 | 0.7148 | completed |
 
 ---
 

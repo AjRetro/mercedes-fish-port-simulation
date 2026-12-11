@@ -1,2 +1,2 @@
 dd1_status,dd1_theoretical_wait_h,dd1_simulated_wait_h,field_sample_n,field_mean_wait_h,sim_mean_wait_h,field_mean_service_h,sim_mean_service_h,mae_overall_h,rmse_overall_h,welch_wait_t,welch_wait_p,welch_service_t,welch_service_p
-VERIFIED,2.0,2.0,12,0.146,1.435,1.042,3.712,1.9793,2.0963,16.5246,0.0,22.6171,0.0
+VERIFIED,2.0,2.0,12,0.146,1.531,1.042,2.272,1.3079,1.3102,19.5615,0.0,10.8449,0.0

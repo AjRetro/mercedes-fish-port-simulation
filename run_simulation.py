@@ -70,19 +70,21 @@ def load_or_compute_parameters() -> Dict[str, Any]:
 def export_markdown_thesis_report(v_res: Dict[str, Any], val_res: Dict[str, Any],
                                   scen_results: list, cb_results: list,
                                   output_path: str = "outputs/reports/simulation_terminal_report.md"):
-    """Exports concise terminal research report with fully aligned simulated KPIs."""
+    """Exports concise terminal research report with fully aligned quantitative traffic KPIs."""
     baseline = scen_results[0]
-    best_wait_scen = min(scen_results[1:], key=lambda r: r["avg_wait"])
-    best_roi_scen = max(cb_results, key=lambda c: c["net_weekly_benefit_php"])
+    stag_scen = next((r for r in scen_results if "Staggered" in r["name"]), scen_results[1])
+    exp_scen = next((r for r in scen_results if "Expansion" in r["name"] and "Combined" not in r["name"]), scen_results[-1])
 
-    wait_red = ((baseline["avg_wait"] - best_wait_scen["avg_wait"]) / max(baseline["avg_wait"], 1e-4)) * 100.0
-    turn_red = ((baseline["avg_total"] - best_wait_scen["avg_total"]) / max(baseline["avg_total"], 1e-4)) * 100.0
+    stag_wait_red = ((baseline["avg_wait"] - stag_scen["avg_wait"]) / max(baseline["avg_wait"], 1e-4)) * 100.0
+    stag_turn_red = ((baseline["avg_total"] - stag_scen["avg_total"]) / max(baseline["avg_total"], 1e-4)) * 100.0
+    exp_wait_red = ((baseline["avg_wait"] - exp_scen["avg_wait"]) / max(baseline["avg_wait"], 1e-4)) * 100.0
+    exp_turn_red = ((baseline["avg_total"] - exp_scen["avg_total"]) / max(baseline["avg_total"], 1e-4)) * 100.0
 
     lines = [
-        "# Mercedes Fish Port Modeling & Simulation – Terminal Research Report",
-        "**Quantitative Modeling and Simulation of Boat Traffic Flow and Port Congestion**  ",
-        "**University of Camarines Norte / CNSC – College of Computer and Multimedia Studies (CCMS)**  ",
-        "**Proponents:** Jan Arick A. Alberto, Jolo R. Balte, Louis Srinivas O. Balusula, Edgar Bryan B. Nicart  ",
+        "# Mercedes Fish Port Modeling & Simulation – Quantitative Traffic Research Report",
+        "**Quantitative Modeling and Simulation of Boat Traffic Flow and Congestion at the Mercedes Fish Port**  ",
+        "**University of Camarines Norte (UCN) – College of Computing and Multimedia Studies (CCMS)**  ",
+        "**Researchers:** Jan Arick A. Alberto, Jolo R. Balte, Louis Srinivas O. Balusula  ",
         "\n---\n",
         "## 1. Verification & Validation (V&V) Certification",
         f"- **Deterministic Model Verification (D/D/1 Queue):** {v_res.get('status')} (Theoretical Wait = {v_res.get('theoretical_avg_wait')}h, Simulated Wait = {v_res.get('simulated_avg_wait')}h)",
@@ -93,7 +95,7 @@ def export_markdown_thesis_report(v_res: Dict[str, Any], val_res: Dict[str, Any]
         f"  - Welch's t-test (Wait): t = {val_res.get('t_test_wait', {}).get('t_stat', 'N/A')}, p = {val_res.get('t_test_wait', {}).get('p_value', 'N/A')}",
         f"  - Welch's t-test (Service): t = {val_res.get('t_test_service', {}).get('t_stat', 'N/A')}, p = {val_res.get('t_test_service', {}).get('p_value', 'N/A')}",
         f"  - Assessment: {val_res.get('conclusion', '')}",
-        "\n## 2. Policy Interventions & Scenario Performance (R=30 CRN Replications, 168h Window + 24h Warm-Up)",
+        "\n## 2. Quantitative Scenario Matrix (R=30 CRN Replications, 168h Window + 24h Warm-Up)",
         "| Scenario Name | Wait Wq (h) ± 95% CI | SD (s_k) | P90 Wait (h) | Turnaround (h) | Queue Lq | Throughput (craft/h) | Censored | Berth % | Banca % |",
         "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
     ]
@@ -107,32 +109,11 @@ def export_markdown_thesis_report(v_res: Dict[str, Any], val_res: Dict[str, Any]
         )
 
     lines.extend([
-        "\n## 3. Post-Harvest Economic Evaluation & Cost-Benefit Analysis (168h Operational Week)",
-        "| Scenario Name | Delay Loss (PHP/wk) | Gross Savings (PHP/wk) | Amortized + Ops Cost | Net Weekly Benefit | BCR | Payback | Viable |",
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
-    ])
-
-    for c in cb_results:
-        viable_str = "YES" if c["is_economically_viable"] else ("BASELINE" if c["gross_weekly_savings_php"] == 0 and c["incremental_weekly_cost_php"] == 0 else "NO")
-        if c["payback_months"] > 0:
-            pb_str = f"{c['payback_months']:.2f} mo"
-        elif c["incremental_weekly_cost_php"] == 0:
-            pb_str = "N/A"
-        elif c["net_weekly_benefit_php"] > 0:
-            pb_str = "< 1 wk"
-        else:
-            pb_str = "Not Viable"
-        lines.append(
-            f"| **{c['name']}** | PHP {c['weekly_delay_loss_php']:,.0f} | PHP {c['gross_weekly_savings_php']:,.0f} | "
-            f"PHP {c['incremental_weekly_cost_php']:,.0f} | PHP {c['net_weekly_benefit_php']:,.0f} | "
-            f"{c['benefit_cost_ratio']:.2f} | {pb_str} | {viable_str} |"
-        )
-
-    lines.extend([
-        "\n## 4. Key Simulation Findings (Verified from Run Logs)",
-        f"1. **Dominant Bottleneck Attribution:** In Baseline (13 berths, 8 bancas), anchorage delay averages **{baseline['avg_wait']:.2f} ± {baseline['ci_wait_half_width']:.2f}h** (`{baseline['avg_tidal_wait']:.2f}h` tidal draft lock + `{baseline['avg_resource_wait']:.2f}h` banca/berth queue wait), while berth utilization stays low (`{baseline['berth_utilization']*100:.1f}%`).",
-        f"2. **Top Technical & Economic Intervention ({best_wait_scen['name']}):** Cuts waiting time by **{wait_red:.1f}%** (down to `{best_wait_scen['avg_wait']:.2f}h`) and turnaround by **{turn_red:.1f}%** (down to `{best_wait_scen['avg_total']:.2f}h`), yielding **PHP {best_roi_scen['net_weekly_benefit_php']:,.0f}/week** net benefit in `{best_roi_scen['name']}`.",
-        "3. **Interactive CSV Audit Trail:** Complete vessel event logs, 150 replication records, hourly arrival counts, and sensitivity sweeps saved under `outputs/data/`.",
+        "\n## 3. Staged Congestion-Management Findings (Aligned with IEEE Manuscript)",
+        f"1. **Baseline Regime (13 Berths, >1.8m Tide Lock):** Mean anchorage wait averages **{baseline['avg_wait']:.2f} ± {baseline['ci_wait_half_width']:.2f}h**, turnaround averages **{baseline['avg_total']:.2f}h**, and berth utilization reaches **{baseline['berth_utilization']*100:.1f}%** (`{baseline['avg_tidal_wait']:.2f}h` tidal gate + `{baseline['avg_resource_wait']:.2f}h` berth/banca queue).",
+        f"2. **Primary Immediate Strategy ({stag_scen['name']}):** Redistributes arrivals without adding physical berths, cutting waiting time by **{stag_wait_red:.1f}%** (down to `{stag_scen['avg_wait']:.2f}h`) and turnaround by **{stag_turn_red:.1f}%** (down to `{stag_scen['avg_total']:.2f}h`).",
+        f"3. **Secondary Capacity Option ({exp_scen['name']}):** Expands slips from 13 to 16 berths, cutting waiting time by **{exp_wait_red:.1f}%** (`{exp_scen['avg_wait']:.2f}h`) and turnaround by **{exp_turn_red:.1f}%** (`{exp_scen['avg_total']:.2f}h`) while reducing berth saturation to `{exp_scen['berth_utilization']*100:.1f}%`.",
+        "4. **Reproducible Audit Trail:** Complete CSV datasets (`outputs/data/`) and 300-DPI figures (`outputs/figures/`) exported cleanly.",
         "\n---\n*Generated automatically by the Mercedes Fish Port Discrete-Event Simulation Engine.*",
     ])
 
@@ -169,7 +150,7 @@ def export_paper_evidence_pack(v_res: Dict[str, Any], val_res: Dict[str, Any],
         "| **Variance Reduction** | Common Random Numbers (CRN), 5 disjoint streams (`stride = 100,000`), seed stride `+104,729` |",
         "| **Warm-Up Truncation** | `24.0 hours` (removes empty-system startup bias before collecting KPIs) |",
         f"| **Observation Horizon ($T$)** | `168.0 hours` (7 continuous 24h diurnal cycles = 1 operational week) |",
-        f"| **Replications ($R$)** | `R = {baseline['replications']}` independent replications per scenario (`5 × {baseline['replications']} = {5 * baseline['replications']}` total runs) |",
+        f"| **Replications ($R$)** | `R = {baseline['replications']}` independent replications per scenario (`{len(scen_results)} × {baseline['replications']} = {len(scen_results) * baseline['replications']}` total runs) |",
         "| **Uncertainty Notation (`±`)** | Two-sided **95% Student's *t* Confidence Interval half-width** $t_{0.025,\\,29} \\cdot s_k / \\sqrt{R}$ (with exact sample SD $s_k$ reported separately) |",
         "| **Post-Harvest Accounting Period** | Strictly **168.0 hours (1 operational week)** in Philippine Pesos (PHP): exponential catch spoilage ($\\kappa = 0.035\\text{ h}^{-1}$, PHP `2,500/banyera`) + ice melt (PHP `150/h`) + idle diesel (PHP `350/h`) |",
         "",
@@ -188,22 +169,21 @@ def export_paper_evidence_pack(v_res: Dict[str, Any], val_res: Dict[str, Any],
 
     lines.extend([
         "",
-        "### Relative Percentage Changes vs. Baseline (Paper Eq. 14, Eq. 15 & Eq. 19)",
-        "| Scenario | Wait Reduction $R_W$ (%) | Turnaround Reduction (%) | Throughput Change $R_X$ (%) | Weekly Loss Reduction (%) |",
+        "### Relative Percentage Changes vs. Baseline (Paper Eq. 7)",
+        "| Scenario | Wait Reduction $R_W$ (%) | Turnaround Reduction $R_T$ (%) | Throughput Change $R_X$ (%) | Berth Util $\\rho_b$ (%) |",
         "| :--- | :---: | :---: | :---: | :---: |",
     ])
     for r in scen_results[1:]:
         rw = ((baseline["avg_wait"] - r["avg_wait"]) / max(baseline["avg_wait"], 1e-4)) * 100.0
         rt = ((baseline["avg_total"] - r["avg_total"]) / max(baseline["avg_total"], 1e-4)) * 100.0
         rx = ((r["throughput_per_hour"] - baseline["throughput_per_hour"]) / max(baseline["throughput_per_hour"], 1e-4)) * 100.0
-        rl = ((baseline["total_economic_penalty_php"] - r["total_economic_penalty_php"]) / max(baseline["total_economic_penalty_php"], 1e-4)) * 100.0
-        lines.append(f"| **{r['name']}** | `{rw:+.1f}%` | `{rt:+.1f}%` | `{rx:+.1f}%` | `{rl:+.1f}%` |")
+        lines.append(f"| **{r['name']}** | `{rw:+.1f}%` | `{rt:+.1f}%` | `{rx:+.1f}%` | `{r['berth_utilization']*100:.1f}%` |")
 
     lines.extend([
         "",
         "---",
         "",
-        "## 3. Delay Attribution by Physical Cause (Addresses PDF Section III.D Gap)",
+        "## 3. Delay Attribution by Physical Cause (Tidal Lock vs. Queue Contention)",
         "| Scenario | Tidal Gate Wait (h) | Banca/Berth Queue Wait (h) | Channel Contention (h, Incl. Shuttles) | Little's Law Error (%) |",
         "| :--- | :---: | :---: | :---: | :---: |",
     ])
@@ -217,43 +197,20 @@ def export_paper_evidence_pack(v_res: Dict[str, Any], val_res: Dict[str, Any],
         "",
         "---",
         "",
-        "## 4. Economic Valuation & 3-Year Capital Budgeting Matrix (PHP, 168h/Week Horizon)",
-        "| Scenario | Weekly Delay Loss (PHP) | Gross Savings (PHP/wk) | Upfront CAPEX (PHP) | Weekly Cost (CAPEX+OPEX) | Net Benefit (PHP/wk) | BCR | Payback |",
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
-    ])
-    for c in cb_results:
-        if c["payback_months"] > 0:
-            pb = f"{c['payback_months']:.2f} mo"
-        elif c["incremental_weekly_cost_php"] == 0:
-            pb = "N/A"
-        elif c["net_weekly_benefit_php"] > 0:
-            pb = "< 1 wk"
-        else:
-            pb = "Not Viable"
-        lines.append(
-            f"| **{c['name']}** | `{c['weekly_delay_loss_php']:,.0f}` | `{c['gross_weekly_savings_php']:,.0f}` | "
-            f"`{c['capex_total_php']:,.0f}` | `{c['incremental_weekly_cost_php']:,.0f}` | `{c['net_weekly_benefit_php']:,.0f}` | "
-            f"`{c['benefit_cost_ratio']:.2f}x` | `{pb}` |"
-        )
-
-    lines.extend([
-        "",
-        "---",
-        "",
-        "## 5. Verification, Empirical Field Validation & Sensitivity Stress Test",
+        "## 4. Verification, Empirical Field Validation & Demand Sensitivity Sweep",
         f"- **Deterministic Verification ($D/D/1$):** Theoretical Mean Wait = `{v_res['theoretical_avg_wait']:.4f}h`, Simulated = `{v_res['simulated_avg_wait']:.4f}h` (**{v_res['status']}**).",
         f"- **Field Validation (`data/raw/field_observations.csv`, $n={val_res['sample_size_empirical']}$):** "
         f"Field Service = `{val_res['empirical_mean_service']}h` vs Sim Direct/Service, Field Wait = `{val_res['empirical_mean_wait']}h` vs Sim Wait = `{val_res['simulated_mean_wait']}h`.",
         f"- **Model Error (Eq. 18):** Overall MAE = `{val_res['mae_overall']}h`, RMSE = `{val_res['rmse_overall']}h`.",
         "",
         "### Demand Tipping-Point Sensitivity Sweep ($\\lambda_0$ Stress Test, $R=10$ CRN)",
-        "| Base Arrival Rate $\\lambda_0$ (craft/h) | Mean Wait $W_q$ (h) | P90 Wait (h) | Queue $\\bar{L}_q$ | Banca Util (%) | Weekly Loss (PHP) |",
+        "| Base Arrival Rate $\\lambda_0$ (craft/h) | Mean Wait $W_q$ (h) | P90 Wait (h) | Queue $\\bar{L}_q$ | Berth Util (%) | Banca Util (%) |",
         "| :---: | :---: | :---: | :---: | :---: | :---: |",
     ])
     for row in sweep_rows:
         lines.append(
             f"| `{row['value']:.2f}` | `{row['avg_wait_h']:.2f}` | `{row['p90_wait_h']:.2f}` | "
-            f"`{row['queue_lq']:.2f}` | `{row['banca_util_pct']:.1f}%` | `{row['total_loss_php']:,.0f}` |"
+            f"`{row['queue_lq']:.2f}` | `{row['berth_util_pct']:.1f}%` | `{row['banca_util_pct']:.1f}%` |"
         )
 
     lines.extend([
@@ -311,8 +268,8 @@ if __name__ == "__main__":
 
     # Step 4: Run Paper Benchmark Suite (13 Berths, 8 Bancas, >1.8m Tidal Gate, 30 Replications x 168h + 24h Warmup)
     print("\n[STEP 3: EXECUTING 5 PAPER BENCHMARK SCENARIOS (30 CRN Replications x 168h + 24h Warm-Up)]")
-    base_defs = get_paper_benchmark_scenario_definitions(base_arrival_rate=0.45)
-    results = run_paper_benchmark_suite(num_replications=30, sim_time=168.0, warmup_time=24.0, base_arrival_rate=0.45)
+    base_defs = get_paper_benchmark_scenario_definitions(base_arrival_rate=2.60)
+    results = run_paper_benchmark_suite(num_replications=30, sim_time=168.0, warmup_time=24.0, base_arrival_rate=2.60)
     print_comparison_table(results)
 
     # Step 5: Empirical Validation vs Field Logs (MAE + Welch t-test)
@@ -333,7 +290,7 @@ if __name__ == "__main__":
     sweep_rows = run_sensitivity_sweep(
         base_defs[0],
         param_name="arrival_rate",
-        values=[0.20, 0.30, 0.38, 0.45, 0.52, 0.60, 0.70],
+        values=[1.40, 1.80, 2.20, 2.60, 2.90, 3.20],
         num_replications=10,
         sim_time=168.0,
         warmup_time=24.0,
